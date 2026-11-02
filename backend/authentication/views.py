@@ -70,7 +70,10 @@ def unified_login(request):
 
         messages.error(request, "Invalid username or password. Please try again.")
 
-    return render(request, 'login.html', {'next': request.GET.get('next') or request.POST.get('next')})
+    return render(request, 'login.html', {
+        'next': request.GET.get('next') or request.POST.get('next'),
+        'tab_session_id': request.META.get('TAB_SESSION_ID', ''),
+    })
 
 
 @require_POST

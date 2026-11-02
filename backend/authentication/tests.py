@@ -160,6 +160,27 @@ class UnifiedAuthenticationTests(TestCase):
 		self.assertNotIn('csrftoken', response.cookies)
 		self.assertContains(response, 'officer001')
 
+	def test_login_post_uses_tab_session_for_csrf_without_query_string(self):
+		client = Client(enforce_csrf_checks=True)
+		tab_id = 'csrf-tab-session-1234567890'
+		response = client.get(f'{reverse("login")}?__tab_session__={tab_id}')
+
+		self.assertContains(
+			response,
+			f'name="__tab_session__" value="{tab_id}"',
+		)
+		token = get_token(response.wsgi_request)
+
+		response = client.post(reverse('login'), {
+			'csrfmiddlewaretoken': token,
+			'__tab_session__': tab_id,
+			'username': 'officer001',
+			'password': 'Valid-Temp-Pass-123!',
+		})
+
+		self.assertEqual(response.status_code, 302)
+		self.assertIn(reverse('officer_dashboard'), response['Location'])
+
 	def test_authenticated_user_can_open_login_for_another_tab_account(self):
 		self.client.force_login(self.officer)
 

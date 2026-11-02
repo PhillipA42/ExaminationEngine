@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.utils.text import get_valid_filename
 
+from academics.erp_integration import ERPHierarchySyncService
 from academics.models import Lecturer
 from academics.officer_forms import ExaminationForm, ExaminationPeriodForm, RoomForm
 from academics.models import (
@@ -417,6 +418,24 @@ def officer_workspace(request, section):
             ).update(is_read=True, read_at=timezone.now())
             messages.success(request, f"Marked {updated} notification(s) as read.")
             return redirect("officer_workspace", section="notifications")
+    if section == "integrations" and request.method == "POST":
+        if request.POST.get("action") == "sync_erp_hierarchy":
+            payload = request.POST.get("erp_payload", "").strip()
+            if request.FILES.get("erp_file"):
+                payload = request.FILES["erp_file"].read().decode("utf-8")
+            if not payload:
+                messages.error(request, "Please attach a JSON payload or paste ERP hierarchy JSON before syncing.")
+                return redirect("officer_workspace", section="integrations")
+            try:
+                result = ERPHierarchySyncService().sync(payload)
+                request.session["erp_sync_summary"] = result
+                messages.success(
+                    request,
+                    f"ERP hierarchy sync completed: {result.get('schools', 0)} schools, {result.get('departments', 0)} departments, {result.get('courses', 0)} courses, {result.get('students', 0)} students.",
+                )
+            except Exception as exc:  # pragma: no cover - user-facing validation path
+                messages.error(request, f"ERP sync failed: {exc}")
+            return redirect("officer_workspace", section="integrations")
     if section == "eligibility" and request.method == "POST":
         period = get_object_or_404(ExaminationPeriod, pk=request.POST.get("period_id"))
         students = UnitRegistration.objects.filter(
@@ -460,6 +479,7 @@ def officer_workspace(request, section):
     campus_filter = ""
     building_filter = ""
     capacity_filter = ""
+    integration_summary = request.session.pop("erp_sync_summary", None) if section == "integrations" else None
 
     if section == "periods":
         title = "Examination Periods"
@@ -488,6 +508,10 @@ def officer_workspace(request, section):
             }
             for period in page_obj
         ]
+    elif section == "integrations":
+        title = "ERP Academic Hierarchy Integration"
+        description = "Push the University → Schools → Departments → Courses/Units → Students/Lecturers hierarchy from the ERP into the local examination data model without dropping records."
+        count = 0
     elif section in {"examinations", "timetable"}:
         if section == "timetable":
             period = _selected_period()

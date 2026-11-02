@@ -17,6 +17,7 @@
             <form method="POST" action="{% url 'login' %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ next }}">
+                {% if tab_session_id %}<input type="hidden" name="__tab_session__" value="{{ tab_session_id }}">{% endif %}
 
                 <div class="mb-3">
                     <label for="username" class="form-label fw-semibold small text-muted">Username</label>

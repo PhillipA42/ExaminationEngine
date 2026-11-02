@@ -152,9 +152,77 @@
         </div>
 
         {% if section == 'integrations' %}
-        <div class="officer-inline-notice"><i class="bi bi-info-circle"></i> The portal does not expose a synchronization control until the backend has a configured connector and auditable job status.</div>
+        <div class="card border-primary mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Sync ERP hierarchy</h2>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="sync_erp_hierarchy">
+                    <div class="mb-3">
+                        <label for="erp-payload" class="form-label">ERP hierarchy JSON</label>
+                        <textarea id="erp-payload" class="form-control" name="erp_payload" rows="12" placeholder='{"university":{"name":"Kisii University"},"schools":[{"code":"SIST","name":"School of Information Science and Technology","departments":[{"code":"CS","name":"Department of Computer Science","courses":[{"code":"BSCCS","name":"BSc Computer Science","units":[{"code":"CSC401","name":"Software Architecture & Design"}]}]}]}]}'></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="erp-file" class="form-label">Or upload a JSON file</label>
+                        <input id="erp-file" class="form-control" type="file" name="erp_file" accept="application/json" />
+                    </div>
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-diagram-3 me-1"></i>Import ERP hierarchy</button>
+                </form>
+            </div>
+        </div>
+
+        {% if integration_summary %}
+        <div class="row g-3 mb-4">
+            <div class="col-md-2">
+                <div class="officer-panel compact-panel">
+                    <small class="text-uppercase text-muted">Schools</small>
+                    <h3 class="mt-2 mb-0">{{ integration_summary.schools|default:0 }}</h3>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="officer-panel compact-panel">
+                    <small class="text-uppercase text-muted">Departments</small>
+                    <h3 class="mt-2 mb-0">{{ integration_summary.departments|default:0 }}</h3>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="officer-panel compact-panel">
+                    <small class="text-uppercase text-muted">Courses</small>
+                    <h3 class="mt-2 mb-0">{{ integration_summary.courses|default:0 }}</h3>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="officer-panel compact-panel">
+                    <small class="text-uppercase text-muted">Units</small>
+                    <h3 class="mt-2 mb-0">{{ integration_summary.units|default:0 }}</h3>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="officer-panel compact-panel">
+                    <small class="text-uppercase text-muted">Lecturers</small>
+                    <h3 class="mt-2 mb-0">{{ integration_summary.lecturers|default:0 }}</h3>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="officer-panel compact-panel">
+                    <small class="text-uppercase text-muted">Students</small>
+                    <h3 class="mt-2 mb-0">{{ integration_summary.students|default:0 }}</h3>
+                </div>
+            </div>
+        </div>
+
+        {% if integration_summary.warnings %}
+        <div class="alert alert-warning">
+            <h3 class="h6 mb-2">Warnings</h3>
+            <ul class="mb-0">
+                {% for warning in integration_summary.warnings %}<li>{{ warning }}</li>{% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% endif %}
         {% endif %}
 
+        {% if section != 'integrations' %}
         <div class="table-responsive">
             <table class="table officer-table align-middle mb-0">
                 <thead>
@@ -187,6 +255,7 @@
                 {% if page_obj.has_next %}<a class="btn btn-outline-primary btn-sm" href="?q={{ search|urlencode }}&period={{ request.GET.period|urlencode }}&status={{ request.GET.status|urlencode }}&date={{ request.GET.date|urlencode }}&allocation={{ request.GET.allocation|urlencode }}&campus={{ request.GET.campus|urlencode }}&building={{ request.GET.building|urlencode }}&capacity={{ request.GET.capacity|urlencode }}&issue={{ request.GET.issue|urlencode }}&report={{ request.GET.report|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}
             </div>
         </nav>
+        {% endif %}
         {% endif %}
     </section>
 </div>
