@@ -68,6 +68,7 @@ class Examination(models.Model):
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name='examinations')
     examination_type = models.CharField(max_length=50, default='FINAL') # FINAL, CAT, SPECIAL
     duration_minutes = models.IntegerField(default=180) # 3 hours default
+    required_room_type = models.CharField(max_length=50, blank=True, default='')
     status = models.CharField(max_length=20, default='PENDING') # PENDING, SCHEDULED, COMPLETED
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -155,3 +156,83 @@ class StudentExamAllocation(models.Model):
 
     def __str__(self):
         return f"{self.student.registration_number} -> {self.examination.unit.code} ({self.room.name})"
+
+
+class TimetableGenerationJob(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = 'QUEUED', 'Queued'
+        RUNNING = 'RUNNING', 'Running'
+        COMPLETED = 'COMPLETED', 'Completed'
+        FAILED = 'FAILED', 'Failed'
+
+    period = models.ForeignKey(
+        ExaminationPeriod,
+        on_delete=models.CASCADE,
+        related_name='generation_jobs',
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='timetable_generation_jobs',
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [
+            models.Index(fields=['status', 'created_at']),
+            models.Index(fields=['period', 'status']),
+        ]
+
+    def __str__(self):
+        return f"{self.period.name} generation job #{self.id} ({self.status})"
+
+
+class TimetableVersion(models.Model):
+    class EventType(models.TextChoices):
+        GENERATED = 'GENERATED', 'Generated draft'
+        ADJUSTED = 'ADJUSTED', 'Manual adjustment'
+        VALIDATED = 'VALIDATED', 'Validation'
+        PUBLISHED = 'PUBLISHED', 'Published'
+
+    period = models.ForeignKey(
+        ExaminationPeriod,
+        on_delete=models.CASCADE,
+        related_name='timetable_versions',
+    )
+    version_number = models.PositiveIntegerField()
+    event_type = models.CharField(max_length=20, choices=EventType.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='timetable_version_events',
+    )
+    reason = models.TextField(blank=True)
+    solver_status = models.CharField(max_length=20, blank=True)
+    configuration = models.JSONField(default=dict, blank=True)
+    validation_result = models.JSONField(default=dict, blank=True)
+    schedule_snapshot = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-version_number']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['period', 'version_number'],
+                name='unique_timetable_period_version',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['period', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.period.name} v{self.version_number} ({self.event_type})"

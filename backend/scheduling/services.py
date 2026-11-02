@@ -1,14 +1,18 @@
 import logging
+from collections import defaultdict
 from datetime import datetime, date, time
 from typing import List, Dict, Any, Optional, Tuple
+from django.db import transaction
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import F, Q
 from academics.models import UnitRegistration, Student
 from locations.models import Room
 from .models import (
     ExaminationPeriod, Examination, ExamSchedule,
     ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot
 )
+from .eligibility import load_eligible_candidates
+from .versioning import record_timetable_version
 
 logger = logging.getLogger(__name__)
 
@@ -92,12 +96,20 @@ class ExamConstraintChecker:
     """
 
     @staticmethod
+    def _allowed_sessions(period: ExaminationPeriod) -> List[Tuple[time, time]]:
+        configured = list(
+            period.time_slots.filter(is_active=True).values_list('start_time', 'end_time')
+        )
+        return configured or [(time(9, 0), time(12, 0)), (time(14, 0), time(17, 0))]
+
+    @staticmethod
     def check_time_boundaries(
         examination: Examination,
         exam_date: date,
         start_time: time,
         end_time: time,
-        report: Optional[ConflictReport] = None
+        report: Optional[ConflictReport] = None,
+        allowed_sessions: Optional[List[Tuple[time, time]]] = None,
     ) -> ConflictReport:
         """Validates date bounds and start/end time validity."""
         report = report or ConflictReport()
@@ -115,6 +127,23 @@ class ExamConstraintChecker:
                     'start_time': str(start_time),
                     'end_time': str(end_time),
                 }
+            )
+        actual_duration = (
+            datetime.combine(exam_date, end_time) - datetime.combine(exam_date, start_time)
+        ).total_seconds() // 60
+        if actual_duration != examination.duration_minutes:
+            report.add_violation(
+                constraint_type='EXAM_DURATION_MISMATCH',
+                severity='HARD',
+                message=(
+                    f"{examination.unit.code} requires {examination.duration_minutes} minutes, "
+                    f"but the scheduled period is {int(actual_duration)} minutes."
+                ),
+                details={
+                    'examination_id': examination.id,
+                    'required_duration_minutes': examination.duration_minutes,
+                    'scheduled_duration_minutes': int(actual_duration),
+                },
             )
 
         # 2. Date must fall within the Examination Period
@@ -134,6 +163,34 @@ class ExamConstraintChecker:
                     'period_end': str(period.end_date),
                 }
             )
+
+        if exam_date.weekday() >= 5:
+            report.add_violation(
+                constraint_type='EXAM_DAY_NOT_ALLOWED',
+                severity='HARD',
+                message=f"{exam_date} is not an approved examination day (Monday through Friday).",
+                details={'examination_id': examination.id, 'exam_date': str(exam_date)},
+            )
+
+        if start_time < end_time:
+            sessions = allowed_sessions or ExamConstraintChecker._allowed_sessions(period)
+            if not any(
+                start_time >= session_start and end_time <= session_end
+                for session_start, session_end in sessions
+            ):
+                report.add_violation(
+                    constraint_type='EXAM_OUTSIDE_SESSION',
+                    severity='HARD',
+                    message=(
+                        f"{examination.unit.code} is scheduled outside all configured "
+                        "examination sessions."
+                    ),
+                    details={
+                        'examination_id': examination.id,
+                        'start_time': str(start_time),
+                        'end_time': str(end_time),
+                    },
+                )
 
         return report
 
@@ -161,8 +218,14 @@ class ExamConstraintChecker:
             registration_status='REGISTERED'
         ).select_related('student__user')
 
-        registered_student_ids = set(registered_students_qs.values_list('student_id', flat=True))
-        if not registered_student_ids:
+        registered_student_ids = list(registered_students_qs.values_list('student_id', flat=True))
+        eligible_by_exam, _ = load_eligible_candidates(
+            period,
+            [examination],
+            {examination.id: registered_student_ids},
+        )
+        eligible_student_ids = set(eligible_by_exam[examination.id])
+        if not eligible_student_ids:
             return report
 
         # 2. Find overlapping schedules on the same date
@@ -186,9 +249,19 @@ class ExamConstraintChecker:
                 semester=other_exam.period.semester,
                 registration_status='REGISTERED'
             ).select_related('student__user')
-
-            other_student_map = {s.student_id: s.student for s in other_students_qs}
-            common_ids = registered_student_ids.intersection(other_student_map.keys())
+            other_students = list(other_students_qs)
+            other_eligible_by_exam, _ = load_eligible_candidates(
+                other_exam.period,
+                [other_exam],
+                {other_exam.id: [registration.student_id for registration in other_students]},
+            )
+            other_eligible_ids = set(other_eligible_by_exam[other_exam.id])
+            other_student_map = {
+                registration.student_id: registration.student
+                for registration in other_students
+                if registration.student_id in other_eligible_ids
+            }
+            common_ids = eligible_student_ids.intersection(other_student_map)
 
             for clashing_id in common_ids:
                 student_obj = other_student_map[clashing_id]
@@ -278,7 +351,8 @@ class ExamConstraintChecker:
     def check_room_capacity(
         examination: Examination,
         room_allocations: List[Dict[str, Any]],
-        report: Optional[ConflictReport] = None
+        report: Optional[ConflictReport] = None,
+        registered_count: Optional[int] = None,
     ) -> ConflictReport:
         """
         Hard Constraint 3: The number of students allocated to a room must never
@@ -287,12 +361,14 @@ class ExamConstraintChecker:
         report = report or ConflictReport()
         period = examination.period
 
-        total_registered = UnitRegistration.objects.filter(
-            unit=examination.unit,
-            academic_year=period.academic_year,
-            semester=period.semester,
-            registration_status='REGISTERED'
-        ).count()
+        total_registered = registered_count
+        if total_registered is None:
+            total_registered = UnitRegistration.objects.filter(
+                unit=examination.unit,
+                academic_year=period.academic_year,
+                semester=period.semester,
+                registration_status='REGISTERED'
+            ).count()
 
         total_allocated_capacity = 0
 
@@ -306,6 +382,23 @@ class ExamConstraintChecker:
                     severity='HARD',
                     message=f"Room '{room.name}' is inactive.",
                     details={'room_id': room.id, 'room_name': room.name}
+                )
+
+            required_room_type = getattr(examination, 'required_room_type', '')
+            if required_room_type and room.room_type != required_room_type:
+                report.add_violation(
+                    constraint_type='ROOM_UNSUITABLE',
+                    severity='HARD',
+                    message=(
+                        f"Room '{room.name}' is classified as {room.room_type}, but "
+                        f"{examination.unit.code} requires {required_room_type}."
+                    ),
+                    details={
+                        'room_id': room.id,
+                        'room_type': room.room_type,
+                        'required_room_type': required_room_type,
+                        'examination_id': examination.id,
+                    },
                 )
 
             if allocated_count > room.capacity:
@@ -368,6 +461,12 @@ class ExamConstraintChecker:
                 registration_status='REGISTERED'
             ).values_list('student_id', flat=True)
         )
+        eligible_by_exam, _ = load_eligible_candidates(
+            period,
+            [examination],
+            {examination.id: list(valid_student_ids)},
+        )
+        eligible_student_ids = set(eligible_by_exam[examination.id])
 
         seen_students = set()
 
@@ -404,6 +503,16 @@ class ExamConstraintChecker:
                         'unit_code': examination.unit.code
                     }
                 )
+            elif student_id not in eligible_student_ids:
+                report.add_violation(
+                    constraint_type='INELIGIBLE_STUDENT_ALLOCATION',
+                    severity='HARD',
+                    message=(
+                        f"Student {student_id} is not eligible to sit "
+                        f"{examination.unit.code} under the current eligibility evaluation."
+                    ),
+                    details={'student_id': student_id, 'examination_id': examination.id},
+                )
 
         return report
 
@@ -424,6 +533,17 @@ class ExamConstraintChecker:
         """
         report = ConflictReport()
         exclude_id = examination.id if exclude_current else None
+        registered_student_ids = list(UnitRegistration.objects.filter(
+            unit=examination.unit,
+            academic_year=examination.period.academic_year,
+            semester=examination.period.semester,
+            registration_status='REGISTERED',
+        ).values_list('student_id', flat=True))
+        eligible_by_exam, _ = load_eligible_candidates(
+            examination.period,
+            [examination],
+            {examination.id: registered_student_ids},
+        )
 
         # 1. Time bounds
         cls.check_time_boundaries(examination, exam_date, start_time, end_time, report)
@@ -438,7 +558,12 @@ class ExamConstraintChecker:
                 cls.check_room_clashes(room, exam_date, start_time, end_time, exclude_id, report)
 
             # 4. Room Capacity
-            cls.check_room_capacity(examination, room_allocations, report)
+            cls.check_room_capacity(
+                examination,
+                room_allocations,
+                report,
+                registered_count=len(eligible_by_exam[examination.id]),
+            )
 
         # 5. Student Allocations
         if student_allocations:
@@ -453,20 +578,65 @@ class ExamConstraintChecker:
         Checks all examinations, schedules, room allocations, and student allocations.
         """
         report = ConflictReport()
-        examinations = list(period.examinations.select_related('unit', 'schedule').prefetch_related('room_allocations__room'))
+        examinations = list(
+            period.examinations.select_related('unit', 'schedule').prefetch_related(
+                'room_allocations__room'
+            )
+        )
+        allowed_sessions = cls._allowed_sessions(period)
+        registrations_by_unit: Dict[int, Set[int]] = defaultdict(set)
+        registration_rows = UnitRegistration.objects.filter(
+            unit_id__in=[exam.unit_id for exam in examinations],
+            academic_year=period.academic_year,
+            semester=period.semester,
+            registration_status='REGISTERED',
+        ).values_list('unit_id', 'student_id', 'student__registration_number')
+        registration_numbers = {}
+        for unit_id, student_id, registration_number in registration_rows:
+            registrations_by_unit[unit_id].add(student_id)
+            registration_numbers[student_id] = registration_number
+        registered_by_exam = {
+            exam.id: sorted(registrations_by_unit[exam.unit_id])
+            for exam in examinations
+        }
+        eligible_by_exam, _ = load_eligible_candidates(
+            period,
+            examinations,
+            registered_by_exam,
+        )
 
         # Track rooms and students for cross-exam analysis
         scheduled_exams = [e for e in examinations if hasattr(e, 'schedule')]
+        for examination in examinations:
+            if not hasattr(examination, 'schedule'):
+                report.add_violation(
+                    constraint_type='UNSCHEDULED_EXAMINATION',
+                    severity='HARD',
+                    message=f"{examination.unit.code} has no scheduled examination time.",
+                    details={'examination_id': examination.id, 'unit_code': examination.unit.code},
+                )
 
         for exam in scheduled_exams:
             sched = exam.schedule
             # Check individual time bounds
-            cls.check_time_boundaries(exam, sched.exam_date, sched.start_time, sched.end_time, report)
+            cls.check_time_boundaries(
+                exam,
+                sched.exam_date,
+                sched.start_time,
+                sched.end_time,
+                report,
+                allowed_sessions,
+            )
 
             # Check room capacities
             room_allocs = [{'room': ra.room, 'allocated_capacity': ra.allocated_capacity} for ra in exam.room_allocations.all()]
             # An empty allocation is itself insufficient for a non-empty cohort.
-            cls.check_room_capacity(exam, room_allocs, report)
+            cls.check_room_capacity(
+                exam,
+                room_allocs,
+                report,
+                registered_count=len(eligible_by_exam[exam.id]),
+            )
 
         # Cross-Exam Student Clashes
         for i in range(len(scheduled_exams)):
@@ -481,17 +651,11 @@ class ExamConstraintChecker:
                     # Check time overlap
                     if sched_a.start_time < sched_b.end_time and sched_a.end_time > sched_b.start_time:
                         # Find overlapping students
-                        studs_a = set(UnitRegistration.objects.filter(
-                            unit=exam_a.unit, academic_year=period.academic_year, semester=period.semester, registration_status='REGISTERED'
-                        ).values_list('student_id', flat=True))
-                        studs_b = set(UnitRegistration.objects.filter(
-                            unit=exam_b.unit, academic_year=period.academic_year, semester=period.semester, registration_status='REGISTERED'
-                        ).values_list('student_id', flat=True))
-
-                        clashes = studs_a.intersection(studs_b)
+                        clashes = set(eligible_by_exam[exam_a.id]).intersection(
+                            eligible_by_exam[exam_b.id]
+                        )
                         for cid in clashes:
-                            st = Student.objects.filter(id=cid).first()
-                            reg_no = st.registration_number if st else str(cid)
+                            reg_no = registration_numbers.get(cid, str(cid))
                             report.add_violation(
                                 constraint_type='STUDENT_CLASH',
                                 severity='HARD',
@@ -510,14 +674,9 @@ class ExamConstraintChecker:
 
                     # Soft Constraint Warning: Multiple exams for same student on same day
                     else:
-                        studs_a = set(UnitRegistration.objects.filter(
-                            unit=exam_a.unit, academic_year=period.academic_year, semester=period.semester, registration_status='REGISTERED'
-                        ).values_list('student_id', flat=True))
-                        studs_b = set(UnitRegistration.objects.filter(
-                            unit=exam_b.unit, academic_year=period.academic_year, semester=period.semester, registration_status='REGISTERED'
-                        ).values_list('student_id', flat=True))
-
-                        same_day_overlap = studs_a.intersection(studs_b)
+                        same_day_overlap = set(eligible_by_exam[exam_a.id]).intersection(
+                            eligible_by_exam[exam_b.id]
+                        )
                         if same_day_overlap:
                             report.add_violation(
                                 constraint_type='STUDENT_DOUBLE_EXAM_SAME_DAY',
@@ -533,6 +692,59 @@ class ExamConstraintChecker:
                                     'date': str(sched_a.exam_date)
                                 }
                             )
+
+        candidate_ids = {
+            student_id
+            for eligible_student_ids in eligible_by_exam.values()
+            for student_id in eligible_student_ids
+        }
+        external_registrations = UnitRegistration.objects.filter(
+            student_id__in=candidate_ids,
+            registration_status='REGISTERED',
+            academic_year=F('unit__examinations__period__academic_year'),
+            semester=F('unit__examinations__period__semester'),
+            unit__examinations__schedule__isnull=False,
+        ).exclude(
+            unit__examinations__period=period,
+        ).values_list(
+            'student_id',
+            'unit__examinations__schedule__exam_date',
+            'unit__examinations__schedule__start_time',
+            'unit__examinations__schedule__end_time',
+            'unit__examinations__unit__code',
+        ).distinct()
+        external_by_student = defaultdict(list)
+        for student_id, exam_date, start_time, end_time, unit_code in external_registrations:
+            external_by_student[student_id].append(
+                (exam_date, start_time, end_time, unit_code)
+            )
+        for exam in scheduled_exams:
+            schedule = exam.schedule
+            for student_id in eligible_by_exam[exam.id]:
+                for external_date, external_start, external_end, unit_code in external_by_student.get(
+                    student_id, []
+                ):
+                    if (
+                        schedule.exam_date == external_date
+                        and schedule.start_time < external_end
+                        and external_start < schedule.end_time
+                    ):
+                        report.add_violation(
+                            constraint_type='STUDENT_CLASH',
+                            severity='HARD',
+                            message=(
+                                f"Student {registration_numbers.get(student_id, student_id)} has "
+                                f"overlapping examinations in {exam.unit.code} and {unit_code} "
+                                f"across examination periods on {schedule.exam_date}."
+                            ),
+                            details={
+                                'student_id': student_id,
+                                'examination_id': exam.id,
+                                'unit_code': exam.unit.code,
+                                'conflicting_unit_code': unit_code,
+                                'exam_date': str(schedule.exam_date),
+                            },
+                        )
 
         # Cross-Exam Room Clashes
         room_allocations_all = ExamRoomAllocation.objects.filter(
@@ -568,10 +780,16 @@ class ExamConstraintChecker:
                             )
 
         # Student allocation integrity
-        student_allocs = StudentExamAllocation.objects.filter(
+        student_allocs = list(StudentExamAllocation.objects.filter(
             examination__period=period
-        ).select_related('examination__unit', 'student')
+        ).select_related('examination__unit', 'student', 'room'))
         seen_pairs = set()
+        allocated_by_exam: Dict[int, Set[int]] = defaultdict(set)
+        allocated_by_exam_room: Dict[Tuple[int, int], int] = defaultdict(int)
+        room_ids_by_exam = {
+            exam.id: {allocation.room_id for allocation in exam.room_allocations.all()}
+            for exam in examinations
+        }
         for sa in student_allocs:
             pair = (sa.examination_id, sa.student_id)
             if pair in seen_pairs:
@@ -582,14 +800,25 @@ class ExamConstraintChecker:
                     details={'student_id': sa.student_id, 'examination_id': sa.examination_id}
                 )
             seen_pairs.add(pair)
+            allocated_by_exam[sa.examination_id].add(sa.student_id)
+            allocated_by_exam_room[(sa.examination_id, sa.room_id)] += 1
 
-            if not UnitRegistration.objects.filter(
-                student_id=sa.student_id,
-                unit=sa.examination.unit,
-                academic_year=period.academic_year,
-                semester=period.semester,
-                registration_status='REGISTERED',
-            ).exists():
+            if sa.room_id not in room_ids_by_exam[sa.examination_id]:
+                report.add_violation(
+                    constraint_type='STUDENT_ROOM_MISMATCH',
+                    severity='HARD',
+                    message=(
+                        f"Student {sa.student.registration_number} is assigned to "
+                        f"{sa.room.name}, which is not allocated to {sa.examination.unit.code}."
+                    ),
+                    details={
+                        'student_id': sa.student_id,
+                        'examination_id': sa.examination_id,
+                        'room_id': sa.room_id,
+                    },
+                )
+
+            if sa.student_id not in registrations_by_unit[sa.examination.unit_id]:
                 report.add_violation(
                     constraint_type='UNREGISTERED_STUDENT', severity='HARD',
                     message=(f"Student {sa.student.registration_number} is allocated to "
@@ -597,6 +826,54 @@ class ExamConstraintChecker:
                     details={'student_id': sa.student_id, 'examination_id': sa.examination_id,
                              'unit_code': sa.examination.unit.code},
                 )
+            elif sa.student_id not in eligible_by_exam[sa.examination_id]:
+                report.add_violation(
+                    constraint_type='INELIGIBLE_STUDENT_ALLOCATION',
+                    severity='HARD',
+                    message=(
+                        f"Student {sa.student.registration_number} is allocated to "
+                        f"{sa.examination.unit.code} but is not eligible to sit the examination."
+                    ),
+                    details={
+                        'student_id': sa.student_id,
+                        'examination_id': sa.examination_id,
+                    },
+                )
+
+        for exam in examinations:
+            expected_students = set(eligible_by_exam[exam.id])
+            allocated_students = allocated_by_exam[exam.id]
+            missing_students = expected_students - allocated_students
+            if missing_students:
+                report.add_violation(
+                    constraint_type='MISSING_STUDENT_ALLOCATION',
+                    severity='HARD',
+                    message=(
+                        f"{exam.unit.code} is missing allocations for "
+                        f"{len(missing_students)} registered candidate(s)."
+                    ),
+                    details={
+                        'examination_id': exam.id,
+                        'missing_count': len(missing_students),
+                    },
+                )
+            for allocation in exam.room_allocations.all():
+                actual_count = allocated_by_exam_room[(exam.id, allocation.room_id)]
+                if allocation.allocated_capacity != actual_count:
+                    report.add_violation(
+                        constraint_type='ROOM_ALLOCATION_COUNT_MISMATCH',
+                        severity='HARD',
+                        message=(
+                            f"{allocation.room.name} records {allocation.allocated_capacity} seats "
+                            f"for {exam.unit.code}, but {actual_count} candidate(s) are assigned."
+                        ),
+                        details={
+                            'examination_id': exam.id,
+                            'room_id': allocation.room_id,
+                            'recorded_count': allocation.allocated_capacity,
+                            'actual_count': actual_count,
+                        },
+                    )
 
         return report
 
@@ -606,6 +883,22 @@ class ExamConstraintChecker:
         Guarded publication workflow.
         A timetable can ONLY be published if an exhaustive constraint audit passes with zero hard violations.
         """
+        report = ConflictReport()
+        if period.status == 'PUBLISHED':
+            report.add_violation(
+                constraint_type='ALREADY_PUBLISHED',
+                severity='HARD',
+                message=f"{period.name} is already published.",
+            )
+            return False, report
+        if not period.examinations.exists():
+            report.add_violation(
+                constraint_type='NO_EXAMINATIONS',
+                severity='HARD',
+                message=f"{period.name} has no examinations to publish.",
+            )
+            return False, report
+
         report = cls.validate_period_entire_timetable(period)
         if not report.is_valid:
             logger.warning(
@@ -614,15 +907,56 @@ class ExamConstraintChecker:
             return False, report
 
         now = timezone.now()
-        period.status = 'PUBLISHED'
-        period.save()
+        with transaction.atomic():
+            period.status = 'PUBLISHED'
+            period.save(update_fields=['status'])
 
-        # Update all schedules
-        ExamSchedule.objects.filter(examination__period=period).update(
-            status='PUBLISHED',
-            published_at=now,
-            published_by=published_by_user
-        )
+            ExamSchedule.objects.filter(examination__period=period).update(
+                status='PUBLISHED',
+                published_at=now,
+                published_by=published_by_user
+            )
+            record_timetable_version(
+                period=period,
+                event_type='PUBLISHED',
+                actor=published_by_user,
+                reason='Authorized publication after successful hard-constraint validation.',
+                validation_result=report.to_dict(),
+            )
+
+            def notify_students():
+                from django.contrib.auth import get_user_model
+                from academics.notification_services import NotificationService
+
+                users = get_user_model().objects.filter(
+                    student_profile__exam_allocations__examination__period=period
+                ).distinct()
+                notification_service = NotificationService()
+                for user in users.iterator(chunk_size=1000):
+                    notification_service.notify_timetable_published(user, period.name)
+
+                from django.contrib.auth import get_user_model
+
+                from invigilators.models import InvigilatorDuty
+
+                invigilator_user_ids = InvigilatorDuty.objects.filter(
+                    examination__period=period,
+                ).values_list('lecturer__user_id', flat=True).distinct()
+                invigilators = get_user_model().objects.filter(id__in=invigilator_user_ids)
+                for user in invigilators.iterator(chunk_size=1000):
+                    notification_service.notify(
+                        recipient=user,
+                        notification_type='TIMETABLE_PUBLISHED',
+                        title=f"Published Examination Duties — {period.name}",
+                        message=(
+                            f"The examination timetable for {period.name} is published. "
+                            "Review your assigned examination and room duties in the Invigilator Portal."
+                        ),
+                        related_link='/invigilators/',
+                        dedup_context=f"invigilation:{period.id}",
+                    )
+
+            transaction.on_commit(notify_students)
 
         logger.info(f"Timetable for {period.name} successfully published by {published_by_user}.")
         return True, report

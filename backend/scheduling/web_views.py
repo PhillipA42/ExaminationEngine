@@ -2,6 +2,7 @@ from datetime import datetime, date, time
 from functools import wraps
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.contrib import messages
@@ -15,10 +16,12 @@ from academics.models import School, Department, Course, Unit, Student, UnitRegi
 from locations.models import Room, Campus, Building
 from .models import (
     ExaminationPeriod, Examination, ExamSchedule,
-    ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot
+    ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot, TimetableGenerationJob
 )
-from .engine import TimetableSchedulerEngine
 from .services import ExamConstraintChecker, ConflictReport
+from .jobs import enqueue_generation
+from .eligibility import load_eligible_candidates
+from .versioning import record_timetable_version
 
 
 def officer_or_admin_required(view_func):
@@ -27,10 +30,8 @@ def officer_or_admin_required(view_func):
     def _wrapped(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
-        if request.user.is_superuser or getattr(request.user, 'is_exam_officer', False):
-            return view_func(request, *args, **kwargs)
         user_roles = set(request.user.user_roles.filter(status='ACTIVE').values_list('role__name', flat=True)) if hasattr(request.user, 'user_roles') else set()
-        if not (user_roles & {'EXAM_OFFICER', 'ADMIN'}):
+        if 'EXAM_OFFICER' not in user_roles:
             return HttpResponseForbidden("Access restricted: Examination Officer / Timetabler authorization required.")
         return view_func(request, *args, **kwargs)
     return _wrapped
@@ -69,28 +70,35 @@ def period_timetable_planner(request, period_id):
 
     # 1. Handle Generation Action
     if request.method == 'POST' and 'action_generate' in request.POST:
-        scheduler = TimetableSchedulerEngine(period_id=period.id)
-        result = scheduler.execute_scheduling()
-
-        if result['success']:
-            messages.success(
-                request,
-                f"Successfully generated conflict-free timetable: {result['scheduled_count']} examinations scheduled "
-                f"across {result['days_utilized']} days using {result['total_rooms_used']} rooms."
-            )
-        else:
-            errors_preview = [v.message for v in result['report'].hard_violations[:3]]
-            error_str = " | ".join(errors_preview)
+        if period.status == 'PUBLISHED':
             messages.error(
                 request,
-                f"Generation halted to prevent invalid scheduling: {error_str}"
+                "Published timetables cannot be regenerated. Use the authorized change workflow."
             )
-        return redirect('period_timetable_planner', period_id=period.id)
+            return redirect('period_timetable_planner', period_id=period.id)
+        job, created = enqueue_generation(period, request.user)
+        if created:
+            messages.info(
+                request,
+                "Timetable generation queued. The solver outcome will appear here when the worker completes it."
+            )
+        else:
+            messages.info(request, "A timetable generation job is already queued or running.")
+        return redirect(
+            f"{reverse('period_timetable_planner', kwargs={'period_id': period.id})}"
+            f"?generation_job={job.id}"
+        )
 
     # 2. Handle Constraint Audit Action
     audit_report = None
     if request.method == 'POST' and 'action_validate' in request.POST:
         audit_report = ExamConstraintChecker.validate_period_entire_timetable(period)
+        record_timetable_version(
+            period=period,
+            event_type='VALIDATED',
+            actor=request.user,
+            validation_result=audit_report.to_dict(),
+        )
         if audit_report.is_valid:
             messages.success(request, "Audit passed 100%: Zero hard-constraint violations detected.")
         else:
@@ -144,6 +152,15 @@ def period_timetable_planner(request, period_id):
     if audit_report is None:
         audit_report = ExamConstraintChecker.validate_period_entire_timetable(period)
 
+    generation_job_id = request.GET.get('generation_job')
+    generation_job = None
+    if generation_job_id:
+        generation_job = get_object_or_404(
+            TimetableGenerationJob,
+            id=generation_job_id,
+            period=period,
+        )
+
     # Filter Options
     schools = School.objects.all().order_by('name')
     departments = Department.objects.all().order_by('name')
@@ -185,6 +202,8 @@ def period_timetable_planner(request, period_id):
         'filter_dept': filter_dept,
         'filter_school': filter_school,
         'filter_room': filter_room,
+        'generation_job': generation_job,
+        'timetable_versions': period.timetable_versions.select_related('actor')[:20],
     })
 
 
@@ -200,6 +219,13 @@ def manual_schedule_exam(request, examination_id):
         id=examination_id
     )
     period = examination.period
+    if period.status == 'PUBLISHED':
+        messages.error(
+            request,
+            "Published timetables are immutable through draft adjustments. Use the authorized change workflow."
+        )
+        return redirect('period_timetable_planner', period_id=period.id)
+
     existing_schedule = getattr(examination, 'schedule', None)
     active_rooms = Room.objects.filter(status='ACTIVE').order_by('name')
     existing_allocations = {ra.room_id: ra.allocated_capacity for ra in examination.room_allocations.all()}
@@ -207,6 +233,9 @@ def manual_schedule_exam(request, examination_id):
     validation_errors = []
 
     if request.method == 'POST':
+        change_reason = request.POST.get('reason', '').strip()
+        if not change_reason:
+            validation_errors.append("Provide a reason for this timetable adjustment.")
         exam_date_str = request.POST.get('exam_date', '').strip()
         start_time_str = request.POST.get('start_time', '').strip()
         end_time_str = request.POST.get('end_time', '').strip()
@@ -229,7 +258,9 @@ def manual_schedule_exam(request, examination_id):
                     cap_val = int(request.POST.get(f'capacity_{rid}', r_obj.capacity))
                     room_allocations_data.append({'room': r_obj, 'allocated_capacity': cap_val})
                 except (Room.DoesNotExist, ValueError):
-                    pass
+                    validation_errors.append(
+                        f"Invalid room selection or capacity supplied for room ID {rid}."
+                    )
 
             # Run strict constraint check
             report = ExamConstraintChecker.validate_manual_schedule(
@@ -241,7 +272,7 @@ def manual_schedule_exam(request, examination_id):
                 exclude_current=True
             )
 
-            if report.is_valid:
+            if report.is_valid and not validation_errors:
                 # Save schedule
                 if existing_schedule:
                     existing_schedule.exam_date = exam_date
@@ -270,18 +301,26 @@ def manual_schedule_exam(request, examination_id):
                         registration_status='REGISTERED'
                     ).values_list('student_id', flat=True).order_by('student__registration_number')
                 )
+                eligible_by_exam, _ = load_eligible_candidates(
+                    period,
+                    [examination],
+                    {examination.id: registered_students},
+                )
+                registered_students = eligible_by_exam[examination.id]
 
                 rem = registered_students.copy()
                 for item in room_allocations_data:
                     rm = item['room']
                     cap = item['allocated_capacity']
+                    slice_studs = rem[:cap]
+                    rem = rem[cap:]
+                    if not slice_studs:
+                        continue
                     ExamRoomAllocation.objects.create(
                         examination=examination,
                         room=rm,
-                        allocated_capacity=cap
+                        allocated_capacity=len(slice_studs)
                     )
-                    slice_studs = rem[:cap]
-                    rem = rem[cap:]
                     StudentExamAllocation.objects.bulk_create([
                         StudentExamAllocation(
                             examination=examination,
@@ -296,6 +335,20 @@ def manual_schedule_exam(request, examination_id):
                 examination.status = 'SCHEDULED'
                 examination.save()
 
+                record_timetable_version(
+                    period=period,
+                    event_type='ADJUSTED',
+                    actor=request.user,
+                    reason=change_reason,
+                    configuration={
+                        'examination_id': examination.id,
+                        'exam_date': exam_date.isoformat(),
+                        'start_time': start_time.isoformat(),
+                        'end_time': end_time.isoformat(),
+                        'room_ids': [item['room'].id for item in room_allocations_data],
+                    },
+                    validation_result=report.to_dict(),
+                )
                 messages.success(request, f"Successfully scheduled {examination.unit.code} for {exam_date} ({start_time} - {end_time}).")
                 return redirect('period_timetable_planner', period_id=period.id)
             else:
@@ -320,6 +373,9 @@ def period_time_slots(request, period_id):
     slots = period.time_slots.all().order_by('start_time')
 
     if request.method == 'POST':
+        if period.status == 'PUBLISHED':
+            messages.error(request, "Sessions cannot be changed in a published period.")
+            return redirect('period_time_slots', period_id=period.id)
         name = request.POST.get('name', '').strip() or 'Examination Session'
         start_str = request.POST.get('start_time', '').strip()
         end_str = request.POST.get('end_time', '').strip()
@@ -348,6 +404,7 @@ def period_time_slots(request, period_id):
     })
 
 
+@officer_or_admin_required
 def master_timetable_print(request, period_id):
     """
     Official University Printable Master Timetable View.

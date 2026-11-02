@@ -1,22 +1,30 @@
 import json
 from datetime import date, time, timedelta
 from django.test import TestCase, Client
+from django.test.utils import override_settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.db.models import F
 
 from authentication.models import Role, UserRole
-from academics.models import School, Department, Course, Unit, Student, UnitRegistration
+from academics.models import (
+    School, Department, Course, Unit, Student, UnitRegistration,
+    EligibilityRule, StudentClearance,
+)
 from locations.models import Campus, Building, Floor, Room
 from scheduling.models import (
     ExaminationPeriod, Examination, ExamSchedule,
-    ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot
+    ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot,
+    TimetableGenerationJob, TimetableVersion,
 )
 from scheduling.engine import TimetableSchedulerEngine
 from scheduling.services import ExamConstraintChecker, ConflictReport
+from scheduling.jobs import enqueue_generation, run_next_generation_job
 
 User = get_user_model()
 
 
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class SchedulingMilestone2BaseTestCase(TestCase):
     """Base setup for Milestone 2 scheduling and constraint testing."""
 
@@ -295,9 +303,11 @@ class TimetableGenerationEngineTests(SchedulingMilestone2BaseTestCase):
         self.room_50.save()
         self.room_40.status = 'MAINTENANCE'
         self.room_40.save()
-        # Only room_30 remains (cap: 30)
+        # Only room_30 remains, with insufficient capacity.
+        self.room_30.capacity = 10
+        self.room_30.save(update_fields=['capacity'])
 
-        # Register 50 students for Unit A
+        # Register the full cohort for Unit A.
         for s in self.students[:50]:
             UnitRegistration.objects.create(student=s, unit=self.unit_a, academic_year=self.period.academic_year, semester=self.period.semester, registration_status='REGISTERED')
 
@@ -346,6 +356,221 @@ class TimetableGenerationEngineTests(SchedulingMilestone2BaseTestCase):
         self.assertFalse(result['success'])
         self.assertEqual(ExamSchedule.objects.filter(examination__period=short_period).count(), 0)
 
+    def test_solver_respects_examination_duration(self):
+        exam = Examination.objects.create(
+            period=self.period,
+            unit=self.unit_a,
+            examination_type='FINAL',
+            duration_minutes=90,
+        )
+        UnitRegistration.objects.create(
+            student=self.students[0],
+            unit=self.unit_a,
+            academic_year=self.period.academic_year,
+            semester=self.period.semester,
+            registration_status='REGISTERED',
+        )
+
+        result = TimetableSchedulerEngine(period_id=self.period.id).execute_scheduling()
+
+        self.assertTrue(result['success'])
+        self.assertIn(result['solver_status'], {'OPTIMAL', 'FEASIBLE'})
+        schedule = ExamSchedule.objects.get(examination=exam)
+        self.assertEqual(
+            (schedule.end_time.hour * 60 + schedule.end_time.minute)
+            - (schedule.start_time.hour * 60 + schedule.start_time.minute),
+            90,
+        )
+
+    def test_solver_allocates_only_eligible_registered_candidates(self):
+        exam = Examination.objects.create(period=self.period, unit=self.unit_a)
+        EligibilityRule.objects.create(
+            name='Fee clearance',
+            code='FEE_CLEARANCE',
+            is_enabled=True,
+            is_mandatory=True,
+        )
+        for student in self.students[:2]:
+            UnitRegistration.objects.create(
+                student=student,
+                unit=self.unit_a,
+                academic_year=self.period.academic_year,
+                semester=self.period.semester,
+                registration_status='REGISTERED',
+            )
+        StudentClearance.objects.create(
+            student=self.students[0],
+            academic_year=self.period.academic_year,
+            semester=self.period.semester,
+            clearance_type='FINANCIAL',
+            status='CLEARED',
+        )
+
+        result = TimetableSchedulerEngine(period_id=self.period.id).execute_scheduling()
+
+        self.assertTrue(result['success'])
+        self.assertEqual(
+            list(
+                StudentExamAllocation.objects.filter(examination=exam)
+                .values_list('student_id', flat=True)
+            ),
+            [self.students[0].id],
+        )
+        self.assertEqual(
+            result['report'].soft_warnings[0].constraint_type,
+            'INELIGIBLE_CANDIDATES_EXCLUDED',
+        )
+
+    def test_solver_rejects_unsuitable_room_classification(self):
+        exam = Examination.objects.create(
+            period=self.period,
+            unit=self.unit_a,
+            examination_type='FINAL',
+            required_room_type='LAB',
+        )
+        UnitRegistration.objects.create(
+            student=self.students[0],
+            unit=self.unit_a,
+            academic_year=self.period.academic_year,
+            semester=self.period.semester,
+            registration_status='REGISTERED',
+        )
+
+        result = TimetableSchedulerEngine(period_id=self.period.id).execute_scheduling()
+
+        self.assertFalse(result['success'])
+        self.assertEqual(result['solver_status'], 'INFEASIBLE')
+        self.assertEqual(ExamSchedule.objects.filter(examination=exam).count(), 0)
+
+    def test_partially_overlapping_sessions_cannot_double_book_room(self):
+        short_period = ExaminationPeriod.objects.create(
+            name='Overlapping Sessions',
+            academic_year='2026/2027',
+            semester=1,
+            start_date=date(2026, 10, 5),
+            end_date=date(2026, 10, 5),
+            status='DRAFT',
+        )
+        ExamTimeSlot.objects.create(
+            period=short_period,
+            name='Session A',
+            start_time=time(9, 0),
+            end_time=time(11, 0),
+        )
+        ExamTimeSlot.objects.create(
+            period=short_period,
+            name='Session B',
+            start_time=time(9, 30),
+            end_time=time(11, 30),
+        )
+        exam_a = Examination.objects.create(
+            period=short_period,
+            unit=self.unit_a,
+            duration_minutes=90,
+        )
+        exam_b = Examination.objects.create(
+            period=short_period,
+            unit=self.unit_b,
+            duration_minutes=90,
+        )
+        for student, unit in ((self.students[0], self.unit_a), (self.students[1], self.unit_b)):
+            UnitRegistration.objects.create(
+                student=student,
+                unit=unit,
+                academic_year=short_period.academic_year,
+                semester=short_period.semester,
+                registration_status='REGISTERED',
+            )
+        for room in (self.room_40, self.room_30):
+            room.status = 'MAINTENANCE'
+            room.save(update_fields=['status'])
+
+        result = TimetableSchedulerEngine(period_id=short_period.id).execute_scheduling()
+
+        self.assertFalse(result['success'])
+        self.assertEqual(result['solver_status'], 'INFEASIBLE')
+        self.assertEqual(
+            ExamSchedule.objects.filter(examination__in=[exam_a, exam_b]).count(),
+            0,
+        )
+
+    def test_existing_exam_in_another_period_reserves_student_time(self):
+        other_period = ExaminationPeriod.objects.create(
+            name='Special Examination Period',
+            academic_year=self.period.academic_year,
+            semester=self.period.semester,
+            start_date=self.period.start_date,
+            end_date=self.period.end_date,
+            status='DRAFT',
+        )
+        existing_exam = Examination.objects.create(
+            period=other_period,
+            unit=self.unit_b,
+            duration_minutes=180,
+        )
+        candidate = self.students[0]
+        for unit in (self.unit_a, self.unit_b):
+            UnitRegistration.objects.create(
+                student=candidate,
+                unit=unit,
+                academic_year=self.period.academic_year,
+                semester=self.period.semester,
+                registration_status='REGISTERED',
+            )
+        ExamSchedule.objects.create(
+            examination=existing_exam,
+            exam_date=self.period.start_date,
+            start_time=time(9, 0),
+            end_time=time(12, 0),
+        )
+        current_exam = Examination.objects.create(
+            period=self.period,
+            unit=self.unit_a,
+            duration_minutes=180,
+        )
+        external_reservations = list(
+            UnitRegistration.objects.filter(
+                student_id=candidate.id,
+                registration_status='REGISTERED',
+                academic_year=F('unit__examinations__period__academic_year'),
+                semester=F('unit__examinations__period__semester'),
+                unit__examinations__schedule__isnull=False,
+            ).exclude(
+                unit__examinations__period=self.period,
+            ).values_list(
+                'student_id',
+                'unit__examinations__schedule__exam_date',
+                'unit__examinations__schedule__start_time',
+                'unit__examinations__schedule__end_time',
+            ).distinct()
+        )
+        self.assertEqual(len(external_reservations), 1)
+
+        result = TimetableSchedulerEngine(
+            period_id=self.period.id,
+            time_slots=[(time(9, 0), time(12, 0))],
+        ).execute_scheduling()
+
+        self.assertTrue(result['success'], result)
+        scheduled_exam = ExamSchedule.objects.get(examination=current_exam)
+        _, reserved_date, reserved_start, reserved_end = external_reservations[0]
+        self.assertFalse(
+            scheduled_exam.exam_date == reserved_date
+            and scheduled_exam.start_time < reserved_end
+            and reserved_start < scheduled_exam.end_time,
+            'The candidate was scheduled during an exam in another period.',
+        )
+        scheduled_exam.exam_date = reserved_date
+        scheduled_exam.start_time = reserved_start
+        scheduled_exam.end_time = reserved_end
+        scheduled_exam.save(update_fields=['exam_date', 'start_time', 'end_time'])
+        report = ExamConstraintChecker.validate_period_entire_timetable(self.period)
+        self.assertTrue(any(
+            violation.constraint_type == 'STUDENT_CLASH'
+            and violation.details.get('conflicting_unit_code') == self.unit_b.code
+            for violation in report.hard_violations
+        ))
+
 
 class PublicationAndWorkflowTests(SchedulingMilestone2BaseTestCase):
     """Tests for timetable validation and publication guards."""
@@ -376,6 +601,10 @@ class PublicationAndWorkflowTests(SchedulingMilestone2BaseTestCase):
 
         sched = ExamSchedule.objects.create(examination=exam, exam_date=date(2026, 10, 5), start_time=time(9, 0), end_time=time(12, 0))
         ExamRoomAllocation.objects.create(examination=exam, room=self.room_50, allocated_capacity=10)
+        StudentExamAllocation.objects.bulk_create([
+            StudentExamAllocation(examination=exam, student=student, room=self.room_50)
+            for student in self.students[:10]
+        ])
 
         success, report = ExamConstraintChecker.publish_timetable(self.period, self.officer_user)
         self.assertTrue(success)
@@ -388,13 +617,19 @@ class PublicationAndWorkflowTests(SchedulingMilestone2BaseTestCase):
         self.assertEqual(sched.status, 'PUBLISHED')
         self.assertIsNotNone(sched.published_at)
         self.assertEqual(sched.published_by, self.officer_user)
+        published_version = TimetableVersion.objects.get(
+            period=self.period,
+            event_type=TimetableVersion.EventType.PUBLISHED,
+        )
+        self.assertEqual(published_version.actor, self.officer_user)
+        self.assertEqual(len(published_version.schedule_snapshot), 1)
 
 
 class APISchedulingEndpointTests(SchedulingMilestone2BaseTestCase):
     """Tests DRF endpoints and role-based access control."""
 
     def test_generate_timetable_api_officer_success(self):
-        """Examination officer can trigger timetable generation via REST API."""
+        """Examination officer queues generation without blocking the request."""
         exam = Examination.objects.create(period=self.period, unit=self.unit_a, examination_type='FINAL')
         for s in self.students[:10]:
             UnitRegistration.objects.create(student=s, unit=self.unit_a, academic_year=self.period.academic_year, semester=self.period.semester, registration_status='REGISTERED')
@@ -403,8 +638,40 @@ class APISchedulingEndpointTests(SchedulingMilestone2BaseTestCase):
         url = f'/api/scheduling/periods/{self.period.id}/generate-timetable/'
         response = self.client.post(url)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['scheduled_count'], 1)
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.data['status'], TimetableGenerationJob.Status.QUEUED)
+        self.assertTrue(
+            TimetableGenerationJob.objects.filter(
+                id=response.data['job_id'],
+                period=self.period,
+                requested_by=self.officer_user,
+            ).exists()
+        )
+
+    def test_worker_runs_queued_generation_job(self):
+        exam = Examination.objects.create(period=self.period, unit=self.unit_a)
+        for student in self.students[:4]:
+            UnitRegistration.objects.create(
+                student=student,
+                unit=self.unit_a,
+                academic_year=self.period.academic_year,
+                semester=self.period.semester,
+                registration_status='REGISTERED',
+            )
+        queued_job, created = enqueue_generation(self.period, self.officer_user)
+        self.assertTrue(created)
+
+        completed_job = run_next_generation_job()
+
+        self.assertEqual(completed_job.id, queued_job.id)
+        self.assertEqual(completed_job.status, TimetableGenerationJob.Status.COMPLETED)
+        self.assertEqual(completed_job.result['solver_status'], 'OPTIMAL')
+        self.assertEqual(completed_job.result['scheduled_count'], 1)
+        self.assertEqual(ExamSchedule.objects.filter(examination=exam).count(), 1)
+        version = TimetableVersion.objects.get(period=self.period)
+        self.assertEqual(version.event_type, TimetableVersion.EventType.GENERATED)
+        self.assertEqual(version.actor, self.officer_user)
+        self.assertEqual(version.schedule_snapshot[0]['unit_code'], exam.unit.code)
 
     def test_student_cannot_generate_timetable(self):
         """Students are forbidden from invoking timetable generation endpoint."""
@@ -414,10 +681,34 @@ class APISchedulingEndpointTests(SchedulingMilestone2BaseTestCase):
 
         self.assertEqual(response.status_code, 403)
 
+    def test_system_administrator_cannot_make_timetable_decisions(self):
+        admin_role, _ = Role.objects.get_or_create(name=Role.ADMIN)
+        admin_user = User.objects.create_user(
+            username='system_admin_test',
+            email='system-admin@univ.ac.ke',
+            password='Password123!',
+        )
+        UserRole.objects.create(user=admin_user, role=admin_role)
+        self.client.login(username=admin_user.username, password='Password123!')
+
+        response = self.client.post(
+            f'/api/scheduling/periods/{self.period.id}/generate-timetable/'
+        )
+
+        self.assertEqual(response.status_code, 403)
+
     def test_student_timetable_isolation(self):
         """Student endpoint only returns records allocated to the authenticated student."""
+        self.period.status = 'PUBLISHED'
+        self.period.save(update_fields=['status'])
         exam = Examination.objects.create(period=self.period, unit=self.unit_a, examination_type='FINAL')
-        sched = ExamSchedule.objects.create(examination=exam, exam_date=date(2026, 10, 5), start_time=time(9, 0), end_time=time(12, 0))
+        sched = ExamSchedule.objects.create(
+            examination=exam,
+            exam_date=date(2026, 10, 5),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
+            status='PUBLISHED',
+        )
 
         # Allocate only student 0
         StudentExamAllocation.objects.create(examination=exam, student=self.students[0], room=self.room_50)
@@ -428,6 +719,10 @@ class APISchedulingEndpointTests(SchedulingMilestone2BaseTestCase):
         self.assertEqual(resp_0.status_code, 200)
         self.assertEqual(len(resp_0.data), 1)
         self.assertEqual(resp_0.data[0]['unit_code'], 'CSC401')
+        master_response = self.client.get(
+            f'/api/scheduling/periods/{self.period.id}/master-timetable/'
+        )
+        self.assertEqual(master_response.status_code, 403)
 
         # Student 1 checks timetable -> sees 0 exams
         self.client.login(username=self.students[1].user.username, password='Password123!')

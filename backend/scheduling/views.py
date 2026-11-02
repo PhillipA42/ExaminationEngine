@@ -2,31 +2,34 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from rest_framework.views import APIView
 
 from .models import (
     ExaminationPeriod, Examination, ExamSchedule,
-    ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot
+    ExamRoomAllocation, StudentExamAllocation, ExamTimeSlot, TimetableGenerationJob
 )
 from .serializers import (
     ExaminationPeriodSerializer, ExaminationSerializer, ExamScheduleSerializer,
     ExamRoomAllocationSerializer, StudentExamAllocationSerializer, ExamTimeSlotSerializer
 )
-from .engine import TimetableSchedulerEngine
 from .services import ExamConstraintChecker
+from .jobs import enqueue_generation
+from .versioning import record_timetable_version
 
 
 class IsExamOfficerOrAdmin(permissions.BasePermission):
     """
-    Permission check: Examination Officers, Timetablers, and Admins have full management access.
+    Only active Examination Officer assignments can make academic timetable decisions.
     """
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
-        if request.user.is_superuser or getattr(request.user, 'is_exam_officer', False):
-            return True
         user_roles = set(request.user.user_roles.filter(status='ACTIVE').values_list('role__name', flat=True)) if hasattr(request.user, 'user_roles') else set()
-        return bool(user_roles & {'EXAM_OFFICER', 'ADMIN'})
+        return 'EXAM_OFFICER' in user_roles
 
 
 class ExaminationPeriodViewSet(viewsets.ModelViewSet):
@@ -34,33 +37,45 @@ class ExaminationPeriodViewSet(viewsets.ModelViewSet):
     serializer_class = ExaminationPeriodSerializer
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'master_timetable']:
-            return [permissions.IsAuthenticated()]
         return [IsExamOfficerOrAdmin()]
+
+    def update(self, request, *args, **kwargs):
+        if self.get_object().status == 'PUBLISHED':
+            return Response(
+                {'error': 'Published examination periods can only be changed through an authorized change workflow.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        if self.get_object().status == 'PUBLISHED':
+            return Response(
+                {'error': 'Published examination periods cannot be deleted.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=['post'], url_path='generate-timetable')
     def generate_timetable(self, request, pk=None):
-        """
-        API Endpoint to trigger constraint-satisfaction timetable generation engine.
-        Guarantees zero hard-constraint violations with complete atomic rollback on failure.
-        """
         period = self.get_object()
-        scheduler = TimetableSchedulerEngine(period_id=period.id)
-        result = scheduler.execute_scheduling()
-
-        if result['success']:
-            return Response({
-                "message": f"Timetable generated successfully for {period.name}.",
-                "scheduled_count": result.get('scheduled_count', 0),
-                "days_utilized": result.get('days_utilized', 0),
-                "total_rooms_used": result.get('total_rooms_used', 0),
-                "report": result['report'].to_dict()
-            }, status=status.HTTP_200_OK)
-        else:
-            return Response({
-                "error": "Failed to generate timetable due to unsatisfied hard constraints.",
-                "report": result['report'].to_dict()
-            }, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            job, created = enqueue_generation(period, request.user)
+        except DjangoValidationError as error:
+            return Response(
+                {"error": error.messages},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            {
+                "job_id": job.id,
+                "status": job.status,
+                "created": created,
+                "status_url": request.build_absolute_uri(
+                    reverse('timetable_generation_job_status', kwargs={'job_id': job.id})
+                ),
+            },
+            status=status.HTTP_202_ACCEPTED if created else status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=['post'], url_path='validate-timetable')
     def validate_timetable(self, request, pk=None):
@@ -70,7 +85,32 @@ class ExaminationPeriodViewSet(viewsets.ModelViewSet):
         """
         period = self.get_object()
         report = ExamConstraintChecker.validate_period_entire_timetable(period)
+        record_timetable_version(
+            period=period,
+            event_type='VALIDATED',
+            actor=request.user,
+            validation_result=report.to_dict(),
+        )
         return Response(report.to_dict(), status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get'], url_path='versions')
+    def versions(self, request, pk=None):
+        period = self.get_object()
+        versions = period.timetable_versions.select_related('actor')[:50]
+        return Response([
+            {
+                'version_number': version.version_number,
+                'event_type': version.event_type,
+                'actor': version.actor.get_username() if version.actor else None,
+                'reason': version.reason,
+                'solver_status': version.solver_status,
+                'configuration': version.configuration,
+                'validation_result': version.validation_result,
+                'schedule_snapshot': version.schedule_snapshot,
+                'created_at': version.created_at,
+            }
+            for version in versions
+        ])
 
     @action(detail=True, methods=['post'], url_path='publish-timetable')
     def publish_timetable(self, request, pk=None):
@@ -160,6 +200,11 @@ class ExaminationPeriodViewSet(viewsets.ModelViewSet):
             serializer = ExamTimeSlotSerializer(slots, many=True)
             return Response(serializer.data)
         elif request.method == 'POST':
+            if period.status == 'PUBLISHED':
+                return Response(
+                    {'error': 'Time slots cannot be changed in a published period.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
             serializer = ExamTimeSlotSerializer(data=request.data)
             if serializer.is_valid():
                 serializer.save(period=period)
@@ -172,9 +217,14 @@ class ExaminationViewSet(viewsets.ModelViewSet):
     serializer_class = ExaminationSerializer
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'registered_students']:
-            return [permissions.IsAuthenticated()]
         return [IsExamOfficerOrAdmin()]
+
+    def perform_destroy(self, instance):
+        if instance.period.status == 'PUBLISHED':
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError("Examinations cannot be deleted from a published period.")
+        instance.delete()
 
     @action(detail=True, methods=['get'], url_path='registered-students')
     def registered_students(self, request, pk=None):
@@ -208,20 +258,115 @@ class ExamScheduleViewSet(viewsets.ModelViewSet):
     queryset = ExamSchedule.objects.all().select_related('examination__unit', 'examination__period')
     serializer_class = ExamScheduleSerializer
 
-    def get_permissions(self):
-        if self.action in ['list', 'retrieve']:
-            return [permissions.IsAuthenticated()]
-        return [IsExamOfficerOrAdmin()]
+    permission_classes = [IsExamOfficerOrAdmin]
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        schedule = serializer.save()
+        self._record_draft_change(
+            schedule.examination.period,
+            {
+                'operation': 'SCHEDULE_CREATED',
+                'examination_id': schedule.examination_id,
+            },
+        )
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        schedule = serializer.save()
+        self._record_draft_change(
+            schedule.examination.period,
+            {
+                'operation': 'SCHEDULE_UPDATED',
+                'examination_id': schedule.examination_id,
+            },
+        )
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.examination.period.status == 'PUBLISHED':
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError("Published examination schedules cannot be deleted.")
+        period = instance.examination.period
+        examination_id = instance.examination_id
+        instance.delete()
+        self._record_draft_change(
+            period,
+            {'operation': 'SCHEDULE_DELETED', 'examination_id': examination_id},
+        )
+
+    def _record_draft_change(self, period, configuration):
+        report = ExamConstraintChecker.validate_period_entire_timetable(period)
+        reason = self.request.data.get('reason')
+        record_timetable_version(
+            period=period,
+            event_type='ADJUSTED',
+            actor=self.request.user,
+            reason=reason.strip() if isinstance(reason, str) and reason.strip()
+            else 'Draft schedule changed through the authorized API.',
+            configuration=configuration,
+            validation_result=report.to_dict(),
+        )
 
 
 class ExamRoomAllocationViewSet(viewsets.ModelViewSet):
     queryset = ExamRoomAllocation.objects.all().select_related('examination', 'room')
     serializer_class = ExamRoomAllocationSerializer
 
-    def get_permissions(self):
-        if self.action in ['list', 'retrieve']:
-            return [permissions.IsAuthenticated()]
-        return [IsExamOfficerOrAdmin()]
+    permission_classes = [IsExamOfficerOrAdmin]
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        allocation = serializer.save()
+        self._record_draft_change(
+            allocation.examination.period,
+            {
+                'operation': 'ROOM_ALLOCATION_CREATED',
+                'examination_id': allocation.examination_id,
+                'room_id': allocation.room_id,
+            },
+        )
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        allocation = serializer.save()
+        self._record_draft_change(
+            allocation.examination.period,
+            {
+                'operation': 'ROOM_ALLOCATION_UPDATED',
+                'examination_id': allocation.examination_id,
+                'room_id': allocation.room_id,
+            },
+        )
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.examination.period.status == 'PUBLISHED':
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError("Published examination room allocations cannot be deleted.")
+        period = instance.examination.period
+        details = {
+            'operation': 'ROOM_ALLOCATION_DELETED',
+            'examination_id': instance.examination_id,
+            'room_id': instance.room_id,
+        }
+        instance.delete()
+        self._record_draft_change(period, details)
+
+    def _record_draft_change(self, period, configuration):
+        report = ExamConstraintChecker.validate_period_entire_timetable(period)
+        reason = self.request.data.get('reason')
+        record_timetable_version(
+            period=period,
+            event_type='ADJUSTED',
+            actor=self.request.user,
+            reason=reason.strip() if isinstance(reason, str) and reason.strip()
+            else 'Draft room allocation changed through the authorized API.',
+            configuration=configuration,
+            validation_result=report.to_dict(),
+        )
 
 
 class StudentTimetableViewSet(viewsets.ReadOnlyModelViewSet):
@@ -236,7 +381,9 @@ class StudentTimetableViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if hasattr(user, 'student_profile'):
             return StudentExamAllocation.objects.filter(
-                student=user.student_profile
+                student=user.student_profile,
+                examination__period__status='PUBLISHED',
+                examination__schedule__status='PUBLISHED',
             ).select_related(
                 'examination__unit__course',
                 'examination__period',
@@ -244,3 +391,24 @@ class StudentTimetableViewSet(viewsets.ReadOnlyModelViewSet):
                 'examination__schedule'
             )
         return StudentExamAllocation.objects.none()
+
+
+class TimetableGenerationJobStatusView(APIView):
+    permission_classes = [IsExamOfficerOrAdmin]
+
+    def get(self, request, job_id):
+        job = get_object_or_404(
+            TimetableGenerationJob.objects.select_related('period'),
+            id=job_id,
+        )
+        return Response({
+            'job_id': job.id,
+            'period_id': job.period_id,
+            'period_name': job.period.name,
+            'status': job.status,
+            'result': job.result,
+            'error': job.error,
+            'created_at': job.created_at,
+            'started_at': job.started_at,
+            'completed_at': job.completed_at,
+        })

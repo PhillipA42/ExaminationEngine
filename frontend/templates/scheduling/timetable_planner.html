@@ -30,13 +30,15 @@
 
     <!-- Action Buttons -->
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <form method="POST" class="d-inline" onsubmit="return confirm('Run constraint optimization engine? This will schedule all examinations in this period while guaranteeing zero student or room clashes.');">
+        {% if not period.is_published %}
+        <form method="POST" class="d-inline" onsubmit="return confirm('Run the CP-SAT solver to generate a draft timetable?');">
             {% csrf_token %}
             <button type="submit" name="action_generate" class="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm">
                 <i class="bi bi-cpu-fill"></i>
                 <span>Generate Timetable</span>
             </button>
         </form>
+        {% endif %}
 
         <form method="POST" class="d-inline">
             {% csrf_token %}
@@ -62,6 +64,69 @@
         </a>
     </div>
 </div>
+
+{% if generation_job %}
+<div id="generation-job-panel"
+     class="alert alert-info shadow-sm"
+     data-status-url="{% url 'timetable_generation_job_status' generation_job.id %}"
+     data-status="{{ generation_job.status }}">
+    <div class="fw-semibold">
+        Timetable generation job #{{ generation_job.id }}:
+        <span id="generation-job-status">{{ generation_job.status }}</span>
+    </div>
+    {% if generation_job.status == 'QUEUED' or generation_job.status == 'RUNNING' %}
+    <div id="generation-job-progress" class="small mt-1">
+        The background worker is processing this period. This page checks for updates automatically.
+    </div>
+    {% elif generation_job.status == 'COMPLETED' %}
+        {% if generation_job.result.success %}
+        <div class="small mt-1">
+            Solver outcome: <strong>{{ generation_job.result.solver_status }}</strong>.
+            {{ generation_job.result.scheduled_count }} of
+            {{ generation_job.result.total_examinations }} examinations scheduled;
+            {{ generation_job.result.students_allocated }} candidates allocated.
+        </div>
+        {% else %}
+        <div class="small mt-1">
+            Solver outcome: <strong>{{ generation_job.result.solver_status }}</strong>.
+            {{ generation_job.result.diagnostic }}
+        </div>
+        {% endif %}
+    {% elif generation_job.status == 'FAILED' %}
+    <div class="small mt-1">Generation failed: {{ generation_job.error }}</div>
+    {% endif %}
+</div>
+{% if generation_job.status == 'QUEUED' or generation_job.status == 'RUNNING' %}
+<script>
+(() => {
+    const panel = document.getElementById('generation-job-panel');
+    const status = document.getElementById('generation-job-status');
+    const progress = document.getElementById('generation-job-progress');
+    const checkStatus = async () => {
+        try {
+            const response = await fetch(panel.dataset.statusUrl, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok) {
+                throw new Error(`Status request failed (${response.status}).`);
+            }
+            const job = await response.json();
+            status.textContent = job.status;
+            if (job.status === 'COMPLETED' || job.status === 'FAILED') {
+                window.location.reload();
+                return;
+            }
+            window.setTimeout(checkStatus, 2500);
+        } catch (error) {
+            progress.textContent = `Unable to refresh job status: ${error.message}`;
+        }
+    };
+    window.setTimeout(checkStatus, 2500);
+})();
+</script>
+{% endif %}
+{% endif %}
 
 <!-- Constraint Audit Banner -->
 {% if audit_report %}
@@ -143,6 +208,41 @@
         </div>
     </div>
 </div>
+
+{% if timetable_versions %}
+<div class="card card-custom border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Timetable Version History</h6>
+        <span class="badge bg-light text-dark border">{{ timetable_versions|length }} recent events</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light text-muted small text-uppercase">
+                <tr>
+                    <th class="ps-3">Version</th>
+                    <th>Event</th>
+                    <th>By</th>
+                    <th>Solver</th>
+                    <th>Reason</th>
+                    <th class="pe-3">Recorded</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for version in timetable_versions %}
+                <tr>
+                    <td class="ps-3 fw-semibold">v{{ version.version_number }}</td>
+                    <td>{{ version.get_event_type_display }}</td>
+                    <td>{{ version.actor.get_username|default:"System" }}</td>
+                    <td>{{ version.solver_status|default:"—" }}</td>
+                    <td class="small">{{ version.reason|default:"—" }}</td>
+                    <td class="pe-3 small">{{ version.created_at|date:"d M Y H:i" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
 
 <!-- Filters Bar -->
 <div class="card card-custom border-0 shadow-sm mb-4">
