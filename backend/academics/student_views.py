@@ -75,7 +75,7 @@ def student_required(view_func):
                 messages.info(request, "This account is registered for the Lecturer Portal. Redirected to your lecturer dashboard.")
                 return redirect('invigilator_dashboard')
             if request.user.is_superuser:
-                return redirect('invigilator_dashboard')
+                return HttpResponseForbidden("A student profile is required to access student records.")
             messages.info(request, "This account has no registered student profile. Sign in with a student account to access the Student Portal.")
             return redirect('login')
         if student.status != 'ACTIVE':

@@ -10,6 +10,9 @@ class ExaminationPeriod(models.Model):
     start_date = models.DateField()
     end_date = models.DateField()
     status = models.CharField(max_length=20, default='DRAFT') # DRAFT, GENERATING, PUBLISHED, ARCHIVED
+    source_system = models.CharField(max_length=50, default='MANUAL')
+    is_synthetic = models.BooleanField(default=False, db_index=True)
+    erp_period_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='created_exam_periods')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -70,6 +73,9 @@ class Examination(models.Model):
     duration_minutes = models.IntegerField(default=180) # 3 hours default
     required_room_type = models.CharField(max_length=50, blank=True, default='')
     status = models.CharField(max_length=20, default='PENDING') # PENDING, SCHEDULED, COMPLETED
+    source_system = models.CharField(max_length=50, default='MANUAL')
+    is_synthetic = models.BooleanField(default=False, db_index=True)
+    erp_examination_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

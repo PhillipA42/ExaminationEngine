@@ -57,9 +57,23 @@ def unified_login(request):
                 messages.success(request, f"Welcome, {user.get_full_name() or user.username}!")
                 return redirect(next_url or 'student_dashboard')
 
+            # Keep system administration distinct from academic approvals. A user
+            # who also has a lecturer profile can still open that portal directly.
+            if 'ADMIN' in user.role_names and (user.is_staff or user.is_superuser):
+                messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")
+                return redirect(next_url or 'demo_control_centre')
+
             if getattr(user, 'is_exam_officer', False):
                 messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")
                 return redirect(next_url or 'officer_dashboard')
+
+            if getattr(user, 'is_cod', False):
+                messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")
+                return redirect(next_url or 'cod_results_dashboard')
+
+            if getattr(user, 'is_dean', False):
+                messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")
+                return redirect(next_url or 'dean_results_dashboard')
 
             if hasattr(user, 'lecturer_profile') or user.is_superuser:
                 messages.success(request, f"Welcome back, {user.get_full_name() or user.username}!")

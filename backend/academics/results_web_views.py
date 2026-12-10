@@ -281,16 +281,12 @@ def cod_results_dashboard(request):
     Departmental Chairman (COD) dashboard showing submissions across their department.
     """
     lecturer = getattr(request.user, 'lecturer_profile', None)
-    if lecturer:
-        department = lecturer.department
-        submissions = ResultSubmission.objects.filter(department=department).select_related(
-            'unit', 'examination__period', 'lecturer__user'
-        )
-    else:
-        department = Department.objects.first()
-        submissions = ResultSubmission.objects.all().select_related(
-            'unit', 'examination__period', 'lecturer__user'
-        )
+    if not lecturer or not lecturer.department_id:
+        return HttpResponseForbidden("COD access requires a lecturer profile assigned to a department.")
+    department = lecturer.department
+    submissions = ResultSubmission.objects.filter(department=department).select_related(
+        'unit', 'examination__period', 'lecturer__user'
+    )
 
     pending_count = submissions.filter(status='SUBMITTED').count()
     approved_count = submissions.filter(status__in=['COD_APPROVED', 'DEAN_APPROVED', 'PUBLISHED']).count()
@@ -315,8 +311,10 @@ def cod_review_submission(request, submission_id):
     submissions = ResultSubmission.objects.select_related(
             'unit', 'examination__period', 'lecturer__user', 'department', 'school'
         )
-    if not request.user.is_superuser:
-        submissions = submissions.filter(department=request.user.lecturer_profile.department)
+    lecturer = getattr(request.user, 'lecturer_profile', None)
+    if not lecturer or not lecturer.department_id:
+        return HttpResponseForbidden("COD access requires a lecturer profile assigned to a department.")
+    submissions = submissions.filter(department=lecturer.department)
     submission = get_object_or_404(submissions, id=submission_id)
 
     marks = StudentMark.objects.filter(examination=submission.examination).select_related('student__user')
@@ -359,16 +357,14 @@ def dean_results_dashboard(request):
     Dean of School dashboard showing submissions across all departments in the School.
     """
     lecturer = getattr(request.user, 'lecturer_profile', None)
-    if lecturer:
-        school = lecturer.department.school
-        submissions = ResultSubmission.objects.filter(school=school).select_related(
-            'unit', 'examination__period', 'lecturer__user', 'department'
-        )
-    else:
-        school = School.objects.first()
-        submissions = ResultSubmission.objects.all().select_related(
-            'unit', 'examination__period', 'lecturer__user', 'department'
-        )
+    if not lecturer:
+        return HttpResponseForbidden("Dean access requires a lecturer profile assigned to a school.")
+    school = lecturer.school or (lecturer.department.school if lecturer.department_id else None)
+    if not school:
+        return HttpResponseForbidden("Dean access requires a lecturer profile assigned to a school.")
+    submissions = ResultSubmission.objects.filter(school=school).select_related(
+        'unit', 'examination__period', 'lecturer__user', 'department'
+    )
 
     pending_count = submissions.filter(status='COD_APPROVED').count()
     approved_count = submissions.filter(status__in=['DEAN_APPROVED', 'PUBLISHED']).count()
@@ -393,8 +389,11 @@ def dean_review_submission(request, submission_id):
     submissions = ResultSubmission.objects.select_related(
             'unit', 'examination__period', 'lecturer__user', 'department', 'school'
         )
-    if not request.user.is_superuser:
-        submissions = submissions.filter(school=request.user.lecturer_profile.department.school)
+    lecturer = getattr(request.user, 'lecturer_profile', None)
+    school = (lecturer.school or (lecturer.department.school if lecturer.department_id else None)) if lecturer else None
+    if not school:
+        return HttpResponseForbidden("Dean access requires a lecturer profile assigned to a school.")
+    submissions = submissions.filter(school=school)
     submission = get_object_or_404(submissions, id=submission_id)
 
     marks = StudentMark.objects.filter(examination=submission.examination).select_related('student__user')

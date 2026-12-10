@@ -1,0 +1,1407 @@
+{
+  "source": "User-supplied synthetic development catalogue",
+  "schools": [
+    {
+      "name": "SCHOOL OF AGRICULTURE AND NATURAL RESOURCES MANAGEMENT",
+      "departments": [
+        {
+          "name": "Department of Fisheries and Aquatic Sciences",
+          "programmes": [
+            {
+              "name": "PhD in Fisheries",
+              "catalogue_label": "PhD in Fisheries",
+              "options": []
+            },
+            {
+              "name": "PhD in Limnology",
+              "catalogue_label": "PhD in Limnology",
+              "options": []
+            },
+            {
+              "name": "MSc in Limnology",
+              "catalogue_label": "MSc in Limnology",
+              "options": []
+            },
+            {
+              "name": "MSc in Fisheries",
+              "catalogue_label": "MSc in Fisheries",
+              "options": []
+            },
+            {
+              "name": "MSc in Aquaculture",
+              "catalogue_label": "MSc in Aquaculture",
+              "options": []
+            },
+            {
+              "name": "BSc in Applied Aquatic Sciences",
+              "catalogue_label": "BSc in Applied Aquatic Sciences",
+              "options": []
+            },
+            {
+              "name": "BSc in Fisheries and Aquaculture",
+              "catalogue_label": "BSc in Fisheries and Aquaculture",
+              "options": []
+            },
+            {
+              "name": "Diploma in Fisheries and Aquaculture",
+              "catalogue_label": "Diploma in Fisheries and Aquaculture",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Crops and Soil Sciences",
+          "programmes": [
+            {
+              "name": "PhD in Agronomy",
+              "catalogue_label": "PhD in Agronomy",
+              "options": []
+            },
+            {
+              "name": "PhD in Sustainable Agriculture",
+              "catalogue_label": "PhD in Sustainable Agriculture",
+              "options": []
+            },
+            {
+              "name": "MSc in Agronomy",
+              "catalogue_label": "MSc in Agronomy",
+              "options": []
+            },
+            {
+              "name": "MSc in Sustainable Agriculture",
+              "catalogue_label": "MSc in Sustainable Agriculture",
+              "options": []
+            },
+            {
+              "name": "BSc in Agriculture",
+              "catalogue_label": "BSc in Agriculture",
+              "options": []
+            },
+            {
+              "name": "BSc in Horticulture",
+              "catalogue_label": "BSc in Horticulture",
+              "options": []
+            },
+            {
+              "name": "BSc in Soil Environment and Land Resource Management",
+              "catalogue_label": "BSc in Soil Environment and Land Resource Management",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Environmental Science and Natural Resource Management",
+          "programmes": [
+            {
+              "name": "PhD in Natural Resources",
+              "catalogue_label": "PhD in Natural Resources",
+              "options": []
+            },
+            {
+              "name": "PhD in Environmental Science",
+              "catalogue_label": "PhD in Environmental Science",
+              "options": []
+            },
+            {
+              "name": "MSc in Natural Resources Management",
+              "catalogue_label": "MSc in Natural Resources Management",
+              "options": []
+            },
+            {
+              "name": "MSc in Environmental Science and Water Resources Management",
+              "catalogue_label": "MSc in Environmental Science and Water Resources Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Natural Resource Management",
+              "catalogue_label": "BSc in Natural Resource Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Environmental Science",
+              "catalogue_label": "BSc in Environmental Science",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Agricultural Education and Extension",
+          "programmes": [
+            {
+              "name": "PhD in Agricultural Education",
+              "catalogue_label": "PhD in Agricultural Education",
+              "options": []
+            },
+            {
+              "name": "PhD in Agricultural Extension",
+              "catalogue_label": "PhD in Agricultural Extension",
+              "options": []
+            },
+            {
+              "name": "PhD in Agricultural and Rural Development",
+              "catalogue_label": "PhD in Agricultural and Rural Development",
+              "options": []
+            },
+            {
+              "name": "MSc in Agricultural Education",
+              "catalogue_label": "MSc in Agricultural Education",
+              "options": []
+            },
+            {
+              "name": "MSc in Agricultural Extension",
+              "catalogue_label": "MSc in Agricultural Extension",
+              "options": []
+            },
+            {
+              "name": "BSc in Agricultural Education & Extension (AGED)",
+              "catalogue_label": "BSc in Agricultural Education & Extension (AGED)",
+              "options": []
+            },
+            {
+              "name": "BSc in Agricultural Extension & Rural Development",
+              "catalogue_label": "BSc in Agricultural Extension & Rural Development",
+              "options": []
+            },
+            {
+              "name": "Diploma in Agricultural Economics",
+              "catalogue_label": "Diploma in Agricultural Economics",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Animal Science",
+          "programmes": [
+            {
+              "name": "MSc in Livestock Production Systems",
+              "catalogue_label": "MSc in Livestock Production Systems",
+              "options": []
+            },
+            {
+              "name": "BSc in Animal Science",
+              "catalogue_label": "BSc in Animal Science",
+              "options": []
+            },
+            {
+              "name": "Diploma in Animal Health and Production",
+              "catalogue_label": "Diploma in Animal Health and Production",
+              "options": []
+            },
+            {
+              "name": "Diploma in Animal Science and Technology",
+              "catalogue_label": "Diploma in Animal Science and Technology",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Agricultural and Resource Economics",
+          "programmes": [
+            {
+              "name": "PhD in Agricultural & Applied Economics",
+              "catalogue_label": "PhD in Agricultural & Applied Economics",
+              "options": []
+            },
+            {
+              "name": "MSc in Agricultural & Applied Economics",
+              "catalogue_label": "MSc in Agricultural & Applied Economics",
+              "options": []
+            },
+            {
+              "name": "MSc in Agribusiness Management",
+              "catalogue_label": "MSc in Agribusiness Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Agribusiness Management",
+              "catalogue_label": "BSc in Agribusiness Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Agricultural Economics",
+              "catalogue_label": "BSc in Agricultural Economics",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    },
+    {
+      "name": "SCHOOL OF ARTS AND SOCIAL SCIENCES",
+      "departments": [
+        {
+          "name": "Department of History & Heritage",
+          "programmes": [
+            {
+              "name": "PhD in History",
+              "catalogue_label": "PhD in History",
+              "options": []
+            },
+            {
+              "name": "MA in History",
+              "catalogue_label": "MA in History",
+              "options": []
+            },
+            {
+              "name": "BA in History",
+              "catalogue_label": "BA in History",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Geography",
+          "programmes": [
+            {
+              "name": "PhD in Geography",
+              "catalogue_label": "PhD in Geography",
+              "options": []
+            },
+            {
+              "name": "MA in Geography",
+              "catalogue_label": "MA in Geography",
+              "options": []
+            },
+            {
+              "name": "BA in Geography",
+              "catalogue_label": "BA in Geography",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Political Science & Peace Studies",
+          "programmes": [
+            {
+              "name": "PhD in Political Science",
+              "catalogue_label": "PhD in Political Science",
+              "options": []
+            },
+            {
+              "name": "PhD in Peace and Conflict Studies",
+              "catalogue_label": "PhD in Peace and Conflict Studies",
+              "options": []
+            },
+            {
+              "name": "PhD in Leadership and Governance",
+              "catalogue_label": "PhD in Leadership and Governance",
+              "options": []
+            },
+            {
+              "name": "MA in International Relations",
+              "catalogue_label": "MA in International Relations",
+              "options": []
+            },
+            {
+              "name": "MA in Public Administration and Policy",
+              "catalogue_label": "MA in Public Administration and Policy",
+              "options": []
+            },
+            {
+              "name": "MA in Criminology",
+              "catalogue_label": "MA in Criminology",
+              "options": []
+            },
+            {
+              "name": "BSc in Public Administration and Political Science",
+              "catalogue_label": "BSc in Public Administration and Political Science",
+              "options": []
+            },
+            {
+              "name": "BSc in Criminology and Security Studies",
+              "catalogue_label": "BSc in Criminology and Security Studies",
+              "options": []
+            },
+            {
+              "name": "BSc in Peace and Conflict Studies",
+              "catalogue_label": "BSc in Peace and Conflict Studies",
+              "options": []
+            },
+            {
+              "name": "Diploma in Public Administration and Political Science",
+              "catalogue_label": "Diploma in Public Administration and Political Science",
+              "options": []
+            },
+            {
+              "name": "Diploma in Criminology and Security Studies",
+              "catalogue_label": "Diploma in Criminology and Security Studies",
+              "options": []
+            },
+            {
+              "name": "Diploma in International Relations",
+              "catalogue_label": "Diploma in International Relations",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Languages, Linguistics and Literature",
+          "programmes": [
+            {
+              "name": "PhD in Kiswahili",
+              "catalogue_label": "PhD in Kiswahili",
+              "options": []
+            },
+            {
+              "name": "PhD in Linguistics",
+              "catalogue_label": "PhD in Linguistics",
+              "options": []
+            },
+            {
+              "name": "PhD in Literature",
+              "catalogue_label": "PhD in Literature",
+              "options": []
+            },
+            {
+              "name": "MA in Kiswahili",
+              "catalogue_label": "MA in Kiswahili",
+              "options": []
+            },
+            {
+              "name": "MA in Linguistics",
+              "catalogue_label": "MA in Linguistics",
+              "options": []
+            },
+            {
+              "name": "MA in Literature",
+              "catalogue_label": "MA in Literature",
+              "options": []
+            },
+            {
+              "name": "BA in Kiswahili",
+              "catalogue_label": "BA in Kiswahili",
+              "options": []
+            },
+            {
+              "name": "BA in Linguistics",
+              "catalogue_label": "BA in Linguistics",
+              "options": []
+            },
+            {
+              "name": "BA in Literature",
+              "catalogue_label": "BA in Literature",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Sociology, Gender & Development Studies",
+          "programmes": [
+            {
+              "name": "PhD in Development Studies",
+              "catalogue_label": "PhD in Development Studies",
+              "options": []
+            },
+            {
+              "name": "PhD in Sociology",
+              "catalogue_label": "PhD in Sociology",
+              "options": []
+            },
+            {
+              "name": "PhD in Gender & Development Studies",
+              "catalogue_label": "PhD in Gender & Development Studies",
+              "options": []
+            },
+            {
+              "name": "MA in Sociology",
+              "catalogue_label": "MA in Sociology",
+              "options": []
+            },
+            {
+              "name": "MA in Project Planning and Management",
+              "catalogue_label": "MA in Project Planning and Management",
+              "options": []
+            },
+            {
+              "name": "BA in Development Studies",
+              "catalogue_label": "BA in Development Studies",
+              "options": []
+            },
+            {
+              "name": "BA in Economics and Sociology",
+              "catalogue_label": "BA in Economics and Sociology",
+              "options": []
+            },
+            {
+              "name": "BA in Community Development",
+              "catalogue_label": "BA in Community Development",
+              "options": []
+            },
+            {
+              "name": "BA in Gender and Development Studies",
+              "catalogue_label": "BA in Gender and Development Studies",
+              "options": []
+            },
+            {
+              "name": "BA in Sociology and Social Work",
+              "catalogue_label": "BA in Sociology and Social Work",
+              "options": []
+            },
+            {
+              "name": "Diploma in Social Work and Community Development",
+              "catalogue_label": "Diploma in Social Work and Community Development",
+              "options": []
+            },
+            {
+              "name": "Diploma in Gender and Development",
+              "catalogue_label": "Diploma in Gender and Development",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Philosophy and Religious Studies",
+          "programmes": [
+            {
+              "name": "PhD in Religion",
+              "catalogue_label": "PhD in Religion",
+              "options": []
+            },
+            {
+              "name": "MA in Religion",
+              "catalogue_label": "MA in Religion",
+              "options": []
+            },
+            {
+              "name": "BA in Religious Studies",
+              "catalogue_label": "BA in Religious Studies",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Psychology",
+          "programmes": [
+            {
+              "name": "BA in Psychology",
+              "catalogue_label": "BA in Psychology",
+              "options": []
+            },
+            {
+              "name": "BA in Counseling Psychology",
+              "catalogue_label": "BA in Counseling Psychology",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Communication Media",
+          "programmes": [
+            {
+              "name": "BA in Communication and Media",
+              "catalogue_label": "BA in Communication and Media",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    },
+    {
+      "name": "SCHOOL OF BUSINESS AND ECONOMICS",
+      "departments": [
+        {
+          "name": "Department of Accounting and Finance",
+          "programmes": [
+            {
+              "name": "BCom (Bachelor of Commerce)",
+              "catalogue_label": "BCom (Bachelor of Commerce)",
+              "options": []
+            },
+            {
+              "name": "MSc in Finance & Investment",
+              "catalogue_label": "MSc in Finance & Investment",
+              "options": []
+            },
+            {
+              "name": "Master of Accounts & Taxation",
+              "catalogue_label": "Master of Accounts & Taxation",
+              "options": []
+            },
+            {
+              "name": "Diploma in Accounting and Finance",
+              "catalogue_label": "Diploma in Accounting and Finance",
+              "options": []
+            },
+            {
+              "name": "Diploma in Tax Consultancy",
+              "catalogue_label": "Diploma in Tax Consultancy",
+              "options": []
+            },
+            {
+              "name": "Diploma in Financial Risk Management",
+              "catalogue_label": "Diploma in Financial Risk Management",
+              "options": []
+            },
+            {
+              "name": "Diploma in Financial Analysis",
+              "catalogue_label": "Diploma in Financial Analysis",
+              "options": []
+            },
+            {
+              "name": "Certificate in Accounting and Finance",
+              "catalogue_label": "Certificate in Accounting and Finance",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Business Administration",
+          "programmes": [
+            {
+              "name": "PhD in Business Administration",
+              "catalogue_label": "PhD in Business Administration",
+              "options": []
+            },
+            {
+              "name": "MBA (Master of Business Administration)",
+              "catalogue_label": "MBA (Master of Business Administration)",
+              "options": []
+            },
+            {
+              "name": "BSc in Business and Management",
+              "catalogue_label": "BSc in Business and Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Entrepreneurship and Small Business Management",
+              "catalogue_label": "BSc in Entrepreneurship and Small Business Management",
+              "options": []
+            },
+            {
+              "name": "Diploma in Business Administration",
+              "catalogue_label": "Diploma in Business Administration",
+              "options": []
+            },
+            {
+              "name": "Diploma in Sales & Marketing",
+              "catalogue_label": "Diploma in Sales & Marketing",
+              "options": []
+            },
+            {
+              "name": "Certificate in Business Administration",
+              "catalogue_label": "Certificate in Business Administration",
+              "options": []
+            },
+            {
+              "name": "Certificate in Sales and Marketing",
+              "catalogue_label": "Certificate in Sales and Marketing",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Management Science",
+          "programmes": [
+            {
+              "name": "PhD in Procurement & Logistics Management",
+              "catalogue_label": "PhD in Procurement & Logistics Management",
+              "options": []
+            },
+            {
+              "name": "MSc in Project Management",
+              "catalogue_label": "MSc in Project Management",
+              "options": []
+            },
+            {
+              "name": "MSc in Purchasing & Logistics",
+              "catalogue_label": "MSc in Purchasing & Logistics",
+              "options": []
+            },
+            {
+              "name": "MSc in Monitoring & Evaluation",
+              "catalogue_label": "MSc in Monitoring & Evaluation",
+              "options": []
+            },
+            {
+              "name": "MSc in Entrepreneurship & Management",
+              "catalogue_label": "MSc in Entrepreneurship & Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Project Management",
+              "catalogue_label": "BSc in Project Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Purchasing and Supplies Management",
+              "catalogue_label": "BSc in Purchasing and Supplies Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Co-operative Management",
+              "catalogue_label": "BSc in Co-operative Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Business Information Management",
+              "catalogue_label": "BSc in Business Information Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Secretarial Management and Administration",
+              "catalogue_label": "BSc in Secretarial Management and Administration",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Tourism and Hospitality Management",
+          "programmes": [
+            {
+              "name": "PhD in Tourism Management",
+              "catalogue_label": "PhD in Tourism Management",
+              "options": []
+            },
+            {
+              "name": "Master of Tourism Management",
+              "catalogue_label": "Master of Tourism Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Ecotourism and Hospitality Management",
+              "catalogue_label": "BSc in Ecotourism and Hospitality Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Travel and Tours Operations Management",
+              "catalogue_label": "BSc in Travel and Tours Operations Management",
+              "options": []
+            },
+            {
+              "name": "BSc in Hotel and Hospitality Management",
+              "catalogue_label": "BSc in Hotel and Hospitality Management",
+              "options": []
+            },
+            {
+              "name": "Diploma in Tours & Hospitality Management",
+              "catalogue_label": "Diploma in Tours & Hospitality Management",
+              "options": []
+            },
+            {
+              "name": "Diploma in Hotel & Hospitality Management",
+              "catalogue_label": "Diploma in Hotel & Hospitality Management",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Human Resource and Strategic Management",
+          "programmes": [
+            {
+              "name": "PhD in Entrepreneurship and Management",
+              "catalogue_label": "PhD in Entrepreneurship and Management",
+              "options": []
+            },
+            {
+              "name": "MHRM (Master of Human Resource Management)",
+              "catalogue_label": "MHRM (Master of Human Resource Management)",
+              "options": []
+            },
+            {
+              "name": "BSc in Human Resource Management",
+              "catalogue_label": "BSc in Human Resource Management",
+              "options": []
+            },
+            {
+              "name": "Diploma in Human Resource Management",
+              "catalogue_label": "Diploma in Human Resource Management",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Economics",
+          "programmes": [
+            {
+              "name": "PhD in Economics",
+              "catalogue_label": "PhD in Economics",
+              "options": []
+            },
+            {
+              "name": "MSc in Economics",
+              "catalogue_label": "MSc in Economics",
+              "options": []
+            },
+            {
+              "name": "BSc in Economics and Statistics",
+              "catalogue_label": "BSc in Economics and Statistics",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    },
+    {
+      "name": "SCHOOL OF EDUCATION AND HUMAN RESOURCE DEVELOPMENT",
+      "departments": [
+        {
+          "name": "Department of Educational Foundations & Educational Administration",
+          "programmes": [
+            {
+              "name": "PhD in Curriculum Studies",
+              "catalogue_label": "PhD in Curriculum Studies",
+              "options": []
+            },
+            {
+              "name": "PhD in Educational Management",
+              "catalogue_label": "PhD in Educational Management",
+              "options": []
+            },
+            {
+              "name": "PhD in Educational Foundations",
+              "catalogue_label": "PhD in Educational Foundations",
+              "options": []
+            },
+            {
+              "name": "PhD in Educational Psychology",
+              "catalogue_label": "PhD in Educational Psychology",
+              "options": []
+            },
+            {
+              "name": "PhD in ECDE",
+              "catalogue_label": "PhD in ECDE",
+              "options": []
+            },
+            {
+              "name": "PhD in Special Needs Education",
+              "catalogue_label": "PhD in Special Needs Education",
+              "options": []
+            },
+            {
+              "name": "PhD in Educational Counseling Psychology",
+              "catalogue_label": "PhD in Educational Counseling Psychology",
+              "options": []
+            },
+            {
+              "name": "Master of Education (various specializations)",
+              "catalogue_label": "Master of Education (various specializations)",
+              "options": []
+            },
+            {
+              "name": "MEd in Curriculum and Instruction",
+              "catalogue_label": "MEd in Curriculum and Instruction",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Curriculum, Instruction and Media",
+          "programmes": [],
+          "catalogue_status": "NO_PROGRAMME_DETAILS_SUPPLIED"
+        },
+        {
+          "name": "Department of ECDE, SNE & Educational Psychology",
+          "programmes": [
+            {
+              "name": "BEd (Arts)",
+              "catalogue_label": "BEd (Arts) — subjects: English, Literature, Mathematics, Geography, History, Business, Kiswahili, Religion",
+              "options": [
+                "English",
+                "Literature",
+                "Mathematics",
+                "Geography",
+                "History",
+                "Business",
+                "Kiswahili",
+                "Religion"
+              ]
+            },
+            {
+              "name": "BEd (Science)",
+              "catalogue_label": "BEd (Science)",
+              "options": []
+            },
+            {
+              "name": "BEd (Primary Option)",
+              "catalogue_label": "BEd (Primary Option)",
+              "options": []
+            },
+            {
+              "name": "BEd (Special Needs Education)",
+              "catalogue_label": "BEd (Special Needs Education)",
+              "options": []
+            },
+            {
+              "name": "BEd (Early Childhood Development Education)",
+              "catalogue_label": "BEd (Early Childhood Development Education)",
+              "options": []
+            },
+            {
+              "name": "Diploma in Education Arts (Secondary Option)",
+              "catalogue_label": "Diploma in Education Arts (Secondary Option)",
+              "options": []
+            },
+            {
+              "name": "Diploma in Education (Primary Option)",
+              "catalogue_label": "Diploma in Education (Primary Option)",
+              "options": []
+            },
+            {
+              "name": "Diploma in ECDE",
+              "catalogue_label": "Diploma in ECDE",
+              "options": []
+            },
+            {
+              "name": "Diploma in Special Needs Education",
+              "catalogue_label": "Diploma in Special Needs Education",
+              "options": []
+            },
+            {
+              "name": "Post Graduate Diploma in Education (PGDE)",
+              "catalogue_label": "Post Graduate Diploma in Education (PGDE)",
+              "options": []
+            },
+            {
+              "name": "Diploma in Guidance and Counseling",
+              "catalogue_label": "Diploma in Guidance and Counseling",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    },
+    {
+      "name": "SCHOOL OF HEALTH SCIENCES",
+      "departments": [
+        {
+          "name": "Department of Clinical Medicine",
+          "programmes": [
+            {
+              "name": "Bachelor of Medicine and Bachelor of Surgery (MBChB)",
+              "catalogue_label": "Bachelor of Medicine and Bachelor of Surgery (MBChB)",
+              "options": []
+            },
+            {
+              "name": "BSc in Clinical Medicine and Surgery (upgrading)",
+              "catalogue_label": "BSc in Clinical Medicine and Surgery (upgrading)",
+              "options": []
+            },
+            {
+              "name": "BSc in Clinical Medicine and Surgery (direct entry)",
+              "catalogue_label": "BSc in Clinical Medicine and Surgery (direct entry)",
+              "options": []
+            },
+            {
+              "name": "Diploma in Clinical Medicine and Surgery",
+              "catalogue_label": "Diploma in Clinical Medicine and Surgery",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Pharmacy",
+          "programmes": [
+            {
+              "name": "Bachelor of Pharmacy (BPharm)",
+              "catalogue_label": "Bachelor of Pharmacy (BPharm)",
+              "options": []
+            },
+            {
+              "name": "Diploma in Pharmaceutical Technology",
+              "catalogue_label": "Diploma in Pharmaceutical Technology",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Public Health",
+          "programmes": [
+            {
+              "name": "Master of Public Health (MPH)",
+              "catalogue_label": "Master of Public Health (MPH)",
+              "options": []
+            },
+            {
+              "name": "BSc in Public Health",
+              "catalogue_label": "BSc in Public Health",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Community Health & Development",
+          "programmes": [
+            {
+              "name": "BSc in Community Health and Development",
+              "catalogue_label": "BSc in Community Health and Development",
+              "options": []
+            },
+            {
+              "name": "Diploma in Community Health and Development",
+              "catalogue_label": "Diploma in Community Health and Development",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Medical Laboratory Sciences",
+          "programmes": [
+            {
+              "name": "BSc in Medical Laboratory Science",
+              "catalogue_label": "BSc in Medical Laboratory Science",
+              "options": []
+            },
+            {
+              "name": "Diploma in Medical Laboratory Sciences",
+              "catalogue_label": "Diploma in Medical Laboratory Sciences",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Nursing",
+          "programmes": [
+            {
+              "name": "BSc in Nursing (upgrading)",
+              "catalogue_label": "BSc in Nursing (upgrading)",
+              "options": []
+            },
+            {
+              "name": "BSc in Nursing (direct entry)",
+              "catalogue_label": "BSc in Nursing (direct entry)",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Food, Nutrition and Dietetics",
+          "programmes": [
+            {
+              "name": "MSc in Nutrition",
+              "catalogue_label": "MSc in Nutrition",
+              "options": []
+            },
+            {
+              "name": "BSc in Food Nutrition & Dietetics",
+              "catalogue_label": "BSc in Food Nutrition & Dietetics",
+              "options": []
+            },
+            {
+              "name": "Diploma in Community Nutrition and Dietetics",
+              "catalogue_label": "Diploma in Community Nutrition and Dietetics",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Applied Health Sciences / Biomedical Sciences",
+          "programmes": [
+            {
+              "name": "PhD in Biomedical Sciences",
+              "catalogue_label": "PhD in Biomedical Sciences",
+              "options": []
+            },
+            {
+              "name": "MSc in Biomedical Sciences",
+              "catalogue_label": "MSc in Biomedical Sciences",
+              "options": []
+            },
+            {
+              "name": "BSc in Biomedical Science and Technology",
+              "catalogue_label": "BSc in Biomedical Science and Technology",
+              "options": []
+            },
+            {
+              "name": "Diploma in Health Records & Information Management",
+              "catalogue_label": "Diploma in Health Records & Information Management",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    },
+    {
+      "name": "SCHOOL OF INFORMATION SCIENCE & TECHNOLOGY",
+      "departments": [
+        {
+          "name": "Department of Computing Science",
+          "programmes": [
+            {
+              "name": "BSc in Computer Science",
+              "catalogue_label": "BSc in Computer Science",
+              "options": []
+            },
+            {
+              "name": "BSc in Applied Computer Science",
+              "catalogue_label": "BSc in Applied Computer Science",
+              "options": []
+            },
+            {
+              "name": "BSc in Software Engineering",
+              "catalogue_label": "BSc in Software Engineering",
+              "options": []
+            },
+            {
+              "name": "BSc in Information Technology",
+              "catalogue_label": "BSc in Information Technology",
+              "options": []
+            },
+            {
+              "name": "Diploma in Computer Science",
+              "catalogue_label": "Diploma in Computer Science",
+              "options": []
+            },
+            {
+              "name": "Diploma in Information Technology",
+              "catalogue_label": "Diploma in Information Technology",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Communication Media and Information Science",
+          "programmes": [
+            {
+              "name": "BA in Mass Communication",
+              "catalogue_label": "BA in Mass Communication",
+              "options": []
+            },
+            {
+              "name": "BA in Information Science",
+              "catalogue_label": "BA in Information Science",
+              "options": []
+            },
+            {
+              "name": "BSc in Library and Information Science",
+              "catalogue_label": "BSc in Library and Information Science",
+              "options": []
+            },
+            {
+              "name": "Diploma in Library and Information Science",
+              "catalogue_label": "Diploma in Library and Information Science",
+              "options": []
+            },
+            {
+              "name": "Diploma in Journalism & Mass Communication",
+              "catalogue_label": "Diploma in Journalism & Mass Communication",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    },
+    {
+      "name": "SCHOOL OF LAW",
+      "departments": [
+        {
+          "name": "Department of Public Law",
+          "programmes": [],
+          "catalogue_status": "NO_PROGRAMME_DETAILS_SUPPLIED"
+        },
+        {
+          "name": "Department of Private Law",
+          "programmes": [],
+          "catalogue_status": "NO_PROGRAMME_DETAILS_SUPPLIED"
+        },
+        {
+          "name": "Department of Commercial Law",
+          "programmes": [],
+          "catalogue_status": "NO_PROGRAMME_DETAILS_SUPPLIED"
+        },
+        {
+          "name": "Department of Research and Post-graduate Studies",
+          "programmes": [],
+          "catalogue_status": "NO_PROGRAMME_DETAILS_SUPPLIED"
+        }
+      ],
+      "school_programmes": [
+        {
+          "name": "Bachelor of Laws (LL.B)",
+          "catalogue_label": "Bachelor of Laws (LL.B)",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Laws",
+          "catalogue_label": "Diploma in Laws",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Banking Law and Practice",
+          "catalogue_label": "Diploma in Banking Law and Practice",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Labour Laws and Welfare",
+          "catalogue_label": "Diploma in Labour Laws and Welfare",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in International Relations, Conflict Resolutions and Peace Building",
+          "catalogue_label": "Diploma in International Relations, Conflict Resolutions and Peace Building",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Gender and Human Rights",
+          "catalogue_label": "Diploma in Gender and Human Rights",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Criminology and Penology",
+          "catalogue_label": "Diploma in Criminology and Penology",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Auctioneering and Estates Agency",
+          "catalogue_label": "Diploma in Auctioneering and Estates Agency",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Electoral Law",
+          "catalogue_label": "Diploma in Electoral Law",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        },
+        {
+          "name": "Diploma in Criminology, Penology and Forensic Science",
+          "catalogue_label": "Diploma in Criminology, Penology and Forensic Science",
+          "options": [],
+          "department_mapping_status": "PENDING_VERIFICATION"
+        }
+      ],
+      "catalogue_note": "Programmes supplied at school level; department mappings are pending authoritative verification."
+    },
+    {
+      "name": "SCHOOL OF PURE AND APPLIED SCIENCES",
+      "departments": [
+        {
+          "name": "Department of Biological Sciences",
+          "programmes": [
+            {
+              "name": "BSc in Biology (Botany or Zoology option)",
+              "catalogue_label": "BSc in Biology (Botany or Zoology option)",
+              "options": [
+                "Botany",
+                "Zoology"
+              ]
+            },
+            {
+              "name": "BSc in Microbiology",
+              "catalogue_label": "BSc in Microbiology",
+              "options": []
+            },
+            {
+              "name": "BSc in Biotechnology",
+              "catalogue_label": "BSc in Biotechnology",
+              "options": []
+            },
+            {
+              "name": "BSc in Conservation Biology",
+              "catalogue_label": "BSc in Conservation Biology",
+              "options": []
+            },
+            {
+              "name": "BSc in Forensic Biology",
+              "catalogue_label": "BSc in Forensic Biology",
+              "options": []
+            },
+            {
+              "name": "BSc in Natural Products",
+              "catalogue_label": "BSc in Natural Products",
+              "options": []
+            },
+            {
+              "name": "BSc in Medicinal Ethnobotany",
+              "catalogue_label": "BSc in Medicinal Ethnobotany",
+              "options": []
+            },
+            {
+              "name": "BSc in Laboratory Science and Technology",
+              "catalogue_label": "BSc in Laboratory Science and Technology",
+              "options": []
+            },
+            {
+              "name": "Diploma in Laboratory Science and Technology",
+              "catalogue_label": "Diploma in Laboratory Science and Technology",
+              "options": []
+            },
+            {
+              "name": "Diploma in Forensic Biology",
+              "catalogue_label": "Diploma in Forensic Biology",
+              "options": []
+            },
+            {
+              "name": "Diploma in e-waste Management",
+              "catalogue_label": "Diploma in e-waste Management",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Mathematics and Actuarial Sciences",
+          "programmes": [
+            {
+              "name": "PhD in Applied Mathematics",
+              "catalogue_label": "PhD in Applied Mathematics",
+              "options": []
+            },
+            {
+              "name": "PhD in Pure Mathematics",
+              "catalogue_label": "PhD in Pure Mathematics",
+              "options": []
+            },
+            {
+              "name": "PhD in Mathematical Statistics",
+              "catalogue_label": "PhD in Mathematical Statistics",
+              "options": []
+            },
+            {
+              "name": "BSc in Mathematics (Pure, Applied and Statistics)",
+              "catalogue_label": "BSc in Mathematics (Pure, Applied and Statistics)",
+              "options": [
+                "Pure Mathematics",
+                "Applied Mathematics",
+                "Statistics"
+              ]
+            },
+            {
+              "name": "BSc in Mathematics with Computing",
+              "catalogue_label": "BSc in Mathematics with Computing",
+              "options": []
+            },
+            {
+              "name": "BSc in Applied Statistics",
+              "catalogue_label": "BSc in Applied Statistics",
+              "options": []
+            },
+            {
+              "name": "BSc in Actuarial Science",
+              "catalogue_label": "BSc in Actuarial Science",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Chemistry",
+          "programmes": [
+            {
+              "name": "PhD in Organic Chemistry",
+              "catalogue_label": "PhD in Organic Chemistry",
+              "options": []
+            },
+            {
+              "name": "PhD in Analytical Chemistry",
+              "catalogue_label": "PhD in Analytical Chemistry",
+              "options": []
+            },
+            {
+              "name": "BSc in Chemistry",
+              "catalogue_label": "BSc in Chemistry",
+              "options": []
+            },
+            {
+              "name": "BSc in Industrial Chemistry",
+              "catalogue_label": "BSc in Industrial Chemistry",
+              "options": []
+            },
+            {
+              "name": "BSc in Biochemistry",
+              "catalogue_label": "BSc in Biochemistry",
+              "options": []
+            },
+            {
+              "name": "BSc in Analytical Chemistry",
+              "catalogue_label": "BSc in Analytical Chemistry",
+              "options": []
+            },
+            {
+              "name": "BSc in Environmental Chemistry",
+              "catalogue_label": "BSc in Environmental Chemistry",
+              "options": []
+            },
+            {
+              "name": "BSc in Petroleum Chemistry",
+              "catalogue_label": "BSc in Petroleum Chemistry",
+              "options": []
+            },
+            {
+              "name": "Diploma in Forensic Chemistry",
+              "catalogue_label": "Diploma in Forensic Chemistry",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        },
+        {
+          "name": "Department of Physics",
+          "programmes": [
+            {
+              "name": "PhD in Physics",
+              "catalogue_label": "PhD in Physics",
+              "options": []
+            },
+            {
+              "name": "BSc in Physics",
+              "catalogue_label": "BSc in Physics",
+              "options": []
+            },
+            {
+              "name": "BSc in Geophysics and Mineralogy",
+              "catalogue_label": "BSc in Geophysics and Mineralogy",
+              "options": []
+            },
+            {
+              "name": "BSc in Renewable Energy",
+              "catalogue_label": "BSc in Renewable Energy",
+              "options": []
+            },
+            {
+              "name": "BSc in Meteorology",
+              "catalogue_label": "BSc in Meteorology",
+              "options": []
+            }
+          ],
+          "catalogue_status": "PROGRAMMES_SUPPLIED"
+        }
+      ],
+      "school_programmes": []
+    }
+  ]
+}

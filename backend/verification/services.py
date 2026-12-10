@@ -57,7 +57,16 @@ class VerificationRunner:
         self.check('ACADEMICS', 'REQUIRED_CODES', 'Academic records have required identifiers', missing == 0, expected=0, actual=missing)
         duplicates = Unit.objects.values('course_id', 'code').annotate(n=Count('id')).filter(n__gt=1).count()
         self.check('ACADEMICS', 'DUPLICATE_UNIT_CODES', 'Unit codes are unique within a course', duplicates == 0, expected=0, actual=duplicates)
-        mismatched = Student.objects.exclude(course__department=F('department')).count() + Student.objects.exclude(department__school=F('school')).count()
+        # Null department is a supported catalogue state for school-level programmes.
+        mismatched = Student.objects.filter(course__department__isnull=False).exclude(
+            department_id=F('course__department_id')
+        ).count()
+        mismatched += Student.objects.filter(course__department__isnull=True).exclude(
+            department__isnull=True
+        ).count()
+        mismatched += Student.objects.filter(course__school__isnull=False).exclude(
+            school_id=F('course__school_id')
+        ).count()
         self.check('ACADEMICS', 'STUDENT_HIERARCHY', 'Student course, department and school agree', mismatched == 0, expected=0, actual=mismatched)
         floor_mismatches = Room.objects.exclude(floor__building=F('building')).count()
         self.check('LOCATIONS', 'ROOM_HIERARCHY', 'Room building agrees with its floor', floor_mismatches == 0, expected=0, actual=floor_mismatches)

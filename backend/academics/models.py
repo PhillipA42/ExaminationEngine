@@ -1,7 +1,22 @@
 from django.db import models
 from django.conf import settings
 
-class School(models.Model):
+class ERPManagedModel(models.Model):
+    """Shared provenance fields for ERP-sourced and local synthetic records."""
+    SOURCE_CHOICES = [('SYNTHETIC_DEV', 'Synthetic development data'), ('ERP', 'ERP'), ('MANUAL', 'Manual')]
+    SYNC_CHOICES = [('LOCAL', 'Local only'), ('PENDING', 'Pending sync'), ('SYNCED', 'Synced'), ('CONFLICT', 'Sync conflict')]
+
+    source_system = models.CharField(max_length=50, default='MANUAL')
+    is_synthetic = models.BooleanField(default=False, db_index=True)
+    sync_status = models.CharField(max_length=20, choices=SYNC_CHOICES, default='LOCAL')
+    source_updated_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class School(ERPManagedModel):
     erp_school_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=255)
@@ -13,7 +28,7 @@ class School(models.Model):
     def __str__(self):
         return f"{self.code} - {self.name}"
 
-class Department(models.Model):
+class Department(ERPManagedModel):
     erp_department_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='departments')
     code = models.CharField(max_length=20)
@@ -26,19 +41,26 @@ class Department(models.Model):
     def __str__(self):
         return f"{self.code} - {self.name}"
 
-class Course(models.Model):
+class Course(ERPManagedModel):
     erp_course_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='courses')
+    school = models.ForeignKey('School', on_delete=models.PROTECT, related_name='courses', null=True, blank=True)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='courses', null=True, blank=True)
     code = models.CharField(max_length=20)
     name = models.CharField(max_length=255)
     level = models.CharField(max_length=50, default='UNDERGRADUATE') # UNDERGRADUATE, POSTGRADUATE, DIPLOMA
-    duration = models.IntegerField(default=4) # Duration in years
+    qualification_level = models.CharField(max_length=40, blank=True, default='')
+    duration = models.PositiveSmallIntegerField(null=True, blank=True) # Synthetic estimate only when duration is unprovided.
+    duration_is_synthetic = models.BooleanField(default=False)
+    programme_options = models.JSONField(default=list, blank=True)
+    catalogue_label = models.CharField(max_length=300, blank=True, default='')
+    department_mapping_status = models.CharField(max_length=30, default='MAPPED')
+    study_modes = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=20, default='ACTIVE')
 
     def __str__(self):
         return f"{self.code} - {self.name}"
 
-class Unit(models.Model):
+class Unit(ERPManagedModel):
     erp_unit_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='units')
     code = models.CharField(max_length=20)
@@ -46,16 +68,19 @@ class Unit(models.Model):
     credit_hours = models.DecimalField(max_digits=4, decimal_places=2, default=3.00)
     year_of_study = models.IntegerField(default=1)
     semester = models.IntegerField(default=1)
+    is_core = models.BooleanField(default=True)
+    curriculum_note = models.CharField(max_length=255, blank=True, default='Synthetic development curriculum; verify against ERP.')
     status = models.CharField(max_length=20, default='ACTIVE')
 
     def __str__(self):
         return f"{self.code} - {self.name}"
 
-class Lecturer(models.Model):
+class Lecturer(ERPManagedModel):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='lecturer_profile')
     erp_staff_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     staff_number = models.CharField(max_length=50, unique=True)
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='lecturers')
+    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name='lecturers', null=True, blank=True)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='lecturers', null=True, blank=True)
     designation = models.CharField(max_length=100, blank=True, null=True)
     status = models.CharField(max_length=20, default='ACTIVE')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -64,14 +89,18 @@ class Lecturer(models.Model):
     def __str__(self):
         return f"{self.staff_number} - {self.user.get_full_name()}"
 
-class Student(models.Model):
+class Student(ERPManagedModel):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='student_profile')
     erp_student_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     registration_number = models.CharField(max_length=50, unique=True)
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='students')
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='students')
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='students', null=True, blank=True)
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='students')
     year_of_study = models.IntegerField(default=1)
+    admission_cohort = models.CharField(max_length=20, blank=True, default='')
+    study_mode = models.CharField(max_length=40, blank=True, default='')
+    current_academic_year = models.CharField(max_length=20, blank=True, default='')
+    current_semester = models.PositiveSmallIntegerField(null=True, blank=True)
     status = models.CharField(max_length=20, default='ACTIVE')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -79,11 +108,13 @@ class Student(models.Model):
     def __str__(self):
         return f"{self.registration_number} - {self.user.get_full_name()}"
 
-class UnitRegistration(models.Model):
+class UnitRegistration(ERPManagedModel):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='unit_registrations')
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name='registered_students')
     academic_year = models.CharField(max_length=20) # e.g., "2026/2027"
     semester = models.IntegerField(default=1)
+    academic_term = models.ForeignKey('AcademicTerm', on_delete=models.PROTECT, related_name='registrations', null=True, blank=True)
+    erp_registration_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
     registration_status = models.CharField(max_length=20, default='REGISTERED')
     registered_at = models.DateTimeField(auto_now_add=True)
 
@@ -94,7 +125,7 @@ class UnitRegistration(models.Model):
         return f"{self.student.registration_number} registered for {self.unit.code}"
 
 
-class StudentMark(models.Model):
+class StudentMark(ERPManagedModel):
     """
     Uploaded assessment marks for a student in a specific examination.
     Cross-referenced by the Reconciliation Engine against attendance and registration.
@@ -115,6 +146,8 @@ class StudentMark(models.Model):
     submitted_by = models.ForeignKey(Lecturer, on_delete=models.SET_NULL, null=True, blank=True, related_name='submitted_marks')
     submission = models.ForeignKey('ResultSubmission', on_delete=models.SET_NULL, null=True, blank=True, related_name='student_marks')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='SUBMITTED')
+    erp_result_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    grading_scheme = models.CharField(max_length=50, default='APPLICATION_DEFAULT')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -140,6 +173,35 @@ class StudentMark(models.Model):
         return f"{self.student.registration_number} - {self.examination.unit.code}: {self.total_mark} ({self.grade})"
 
 
+class AcademicTerm(ERPManagedModel):
+    """A synthetic or ERP academic year/semester; dates are explicitly source-labelled."""
+    academic_year = models.CharField(max_length=20)
+    semester = models.PositiveSmallIntegerField()
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, default='ACTIVE')
+    erp_term_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['academic_year', 'semester'], name='unique_academic_year_semester')]
+        ordering = ['academic_year', 'semester']
+
+    def __str__(self):
+        return f"{self.academic_year} Semester {self.semester}"
+
+
+class LecturerUnitAssignment(ERPManagedModel):
+    """Teaching assignments connect existing lecturers to their relevant units."""
+    lecturer = models.ForeignKey(Lecturer, on_delete=models.CASCADE, related_name='unit_assignments')
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name='lecturer_assignments')
+    academic_term = models.ForeignKey(AcademicTerm, on_delete=models.PROTECT, related_name='lecturer_assignments')
+    assignment_type = models.CharField(max_length=20, default='LECTURING')
+    erp_assignment_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['lecturer', 'unit', 'academic_term'], name='unique_lecturer_unit_term')]
+
+
 class ResultSubmission(models.Model):
     """
     Submission and verification lifecycle entity for examination marks per unit/examination context.
@@ -161,10 +223,12 @@ class ResultSubmission(models.Model):
     academic_year = models.CharField(max_length=20)
     semester = models.IntegerField(default=1)
     lecturer = models.ForeignKey(Lecturer, on_delete=models.CASCADE, related_name='result_submissions')
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='result_submissions')
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='result_submissions', null=True, blank=True)
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='result_submissions')
 
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='DRAFT')
+    source_system = models.CharField(max_length=50, default='MANUAL')
+    is_synthetic = models.BooleanField(default=False, db_index=True)
 
     # Workflow timestamps & actors
     submitted_at = models.DateTimeField(null=True, blank=True)

@@ -22,6 +22,12 @@ class User(AbstractUser):
     first_name = models.CharField(max_length=150)
     last_name = models.CharField(max_length=150)
     is_active = models.BooleanField(default=True)
+    erp_user_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    source_system = models.CharField(max_length=50, default='MANUAL')
+    is_synthetic = models.BooleanField(default=False, db_index=True)
+    sync_status = models.CharField(max_length=20, default='LOCAL')
+    source_updated_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -38,15 +44,15 @@ class User(AbstractUser):
 
     @property
     def is_cod(self):
-        return 'COD' in self.role_names or 'ADMIN' in self.role_names or self.is_superuser
+        return 'COD' in self.role_names
 
     @property
     def is_dean(self):
-        return 'DEAN' in self.role_names or 'ADMIN' in self.role_names or self.is_superuser
+        return 'DEAN' in self.role_names
 
     @property
     def is_exam_officer(self):
-        return 'EXAM_OFFICER' in self.role_names or 'ADMIN' in self.role_names or self.is_superuser
+        return 'EXAM_OFFICER' in self.role_names
 
     @property
     def is_lecturer(self):
@@ -99,6 +105,8 @@ class Role(models.Model):
 class UserRole(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user_roles')
     role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name='role_users')
+    is_synthetic = models.BooleanField(default=False, db_index=True)
+    source_system = models.CharField(max_length=50, default='MANUAL')
     start_date = models.DateField(auto_now_add=True)
     end_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, default='ACTIVE')
