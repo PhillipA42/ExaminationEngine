@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Demo Control Centre · ExaminationEngine{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div><h1 class="h3 mb-1">Demo Control Centre</h1><p class="text-muted mb-0">Development data and live system health. Counts come from the shared database.</p></div>
+    <form method="post" action="{% url 'run_demo_verification' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">Run system verification</button></form>
+  </div>
+  <div class="alert alert-warning">Development only. Demo passwords are not shown here. Scenario setup and scenario-only reset are not yet available in this control centre.</div>
+  <h2 class="h5 mt-4">Dataset overview</h2>
+  <div class="row g-3 mb-4">
+    {% for label, value in counts.items %}<div class="col-6 col-md-4 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">{{ label }}</div><div class="fs-3 fw-semibold">{{ value }}</div></div></div></div>{% endfor %}
+  </div>
+  <h2 class="h5">Synthetic demonstration accounts</h2>
+  <div class="table-responsive mb-4"><table class="table table-striped align-middle"><thead><tr><th>Login</th><th>Roles</th><th>School</th><th>Department</th><th>Status</th></tr></thead><tbody>
+    {% for account in accounts %}<tr><td>{{ account.email }}</td><td>{% for assignment in account.user_roles.all %}{% if assignment.status == 'ACTIVE' %}<span class="badge text-bg-secondary me-1">{{ assignment.role.get_name_display }}</span>{% endif %}{% empty %}—{% endfor %}</td><td>{% if account.student_profile %}{{ account.student_profile.school.name }}{% elif account.lecturer_profile %}{{ account.lecturer_profile.school.name|default:'—' }}{% else %}—{% endif %}</td><td>{% if account.student_profile %}{{ account.student_profile.department.name|default:'Unmapped' }}{% elif account.lecturer_profile %}{{ account.lecturer_profile.department.name|default:'—' }}{% else %}—{% endif %}</td><td>{% if account.is_active %}Active{% else %}Inactive{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="text-muted">No demo accounts yet. Run <code>python manage.py create_demo_users</code> in development.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <h2 class="h5">Integration health</h2>
+  {% if latest_verification %}<p>Latest check: <span class="badge text-bg-info">{{ latest_verification.get_status_display }}</span> · {{ latest_verification.passed_checks }} passed, {{ latest_verification.failed_checks }} failed, {{ latest_verification.warnings }} warnings · {{ latest_verification.started_at }}</p>{% else %}<p class="text-muted">No verification has been run yet.</p>{% endif %}
+  <h2 class="h5 mt-4">Recent audit events</h2>
+  <div class="table-responsive"><table class="table table-sm"><thead><tr><th>When</th><th>Area</th><th>Actor</th><th>Action</th></tr></thead><tbody>{% for at, area, actor, action in audit_events %}<tr><td>{{ at }}</td><td>{{ area }}</td><td>{{ actor }}</td><td>{{ action }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">No operational audit events recorded.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
